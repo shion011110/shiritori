@@ -17,7 +17,11 @@ def quote(value):
 
 def rows(path):
     with gzip.open(path, 'rb') as f:
-        for _, entry in ET.iterparse(f, events=('end',)):
+        context = ET.iterparse(f, events=('start', 'end'))
+        _, root = next(context)
+        for event, entry in context:
+            if event != 'end':
+                continue
             if entry.tag != 'entry':
                 continue
             readings = entry.findall('r_ele')
@@ -46,11 +50,13 @@ def rows(path):
                         if restricted_heads and head not in restricted_heads:
                             continue
                         yield normalized, head
+            root.remove(entry)
             entry.clear()
 
 def main():
     source = 'JMdict:' + sys.argv[2]
     print('BEGIN;')
+    print('SET LOCAL standard_conforming_strings = on;')
     print("DELETE FROM public.shiritori_dictionary WHERE source LIKE 'JMdict:%';")
     batch = []
     def flush():
