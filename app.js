@@ -56,11 +56,32 @@ startButton.addEventListener('click',async()=>{
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
+let matchPanel=null;
+function showMatch(room){
+ if(room?.room_status!=='playing'||room.participant_status!=='active'||room.participant_role!=='player')return;
+ if(!matchPanel){
+  matchPanel=document.createElement('section');matchPanel.className='panel';matchPanel.style.cssText='max-width:800px;margin:24px auto;padding:24px;background:#fffbea;border-radius:16px;';
+  matchPanel.setAttribute('aria-label','対戦画面');
+  document.getElementById('app').append(matchPanel);
+ }
+ document.querySelector('.title-screen').style.display='none';
+ $('setup').style.display='none';
+ matchPanel.replaceChildren();
+ const heading=document.createElement('h2');heading.textContent='しりとり対戦';
+ const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ プレイヤー'+room.player_number+'：'+room.display_name;
+ const note=document.createElement('p');note.textContent='対戦開始！ 盤面・ターン進行は準備中です。';
+ const list=document.createElement('ul');
+ for(const p of latestParticipants){const li=document.createElement('li');li.textContent='プレイヤー'+(p.player_number??'—')+'：'+p.display_name;list.append(li)}
+ matchPanel.append(heading,info,note,list);
+}
+function hideMatch(){
+ if(matchPanel){matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
+}
 let participantRequestBusy=false;
 let participantRequestSerial=0;
 const PARTICIPANT_REFRESH_MS=5000;
 function clearParticipants(){
- participantRequestSerial++;currentRoomId='';selectedRoom=null;latestParticipants=[];updateStartButton();
+ hideMatch();participantRequestSerial++;currentRoomId='';selectedRoom=null;latestParticipants=[];updateStartButton();
  $('onlineParticipants').hidden=true;
  $('onlineParticipantsList').replaceChildren();
  $('onlineParticipantsStatus').textContent='';
@@ -72,6 +93,7 @@ function selectOnlineRoom(room){
  latestParticipants=[];
  updateStartButton();
  showRoom(room.room_code);
+ if(room.room_status==='playing')showMatch(selectedRoom);
  if(currentRoomId){$('onlineParticipants').hidden=false;void refreshParticipants()}
 }
 function renderParticipants(people){
@@ -95,11 +117,19 @@ async function refreshParticipants(){
   if(!data?.success||!Array.isArray(data.participants))throw new Error('参加者一覧の形式が正しくありません。');
   renderParticipants(data.participants);
   latestParticipants=data.participants;
+  const membership=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+  if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
+  if(membership.error)throw new Error(await functionError(membership.error));
+  if(!membership.data?.success||!Array.isArray(membership.data.rooms))throw new Error('ルーム情報を確認できませんでした。');
+  const verified=membership.data.rooms.find(r=>r.room_id===roomId&&r.participant_id===selectedRoom?.participant_id);
+  if(!verified){clearRoomDisplay();onlineMessage('ルームへの参加状態を確認できませんでした。');return;}
+  selectedRoom={...selectedRoom,...verified};
+  if(verified.room_status==='playing')showMatch(verified);
   if(data.max_players===2||data.max_players===3)selectedRoom.max_players=data.max_players;
   updateStartButton();
   $('onlineParticipantsStatus').textContent=`参加者 ${data.participants.length}名・約5秒ごとに更新`;
  }catch(e){
-  if(serial===participantRequestSerial&&roomId===currentRoomId){latestParticipants=[];updateStartButton();}
+  if(serial===participantRequestSerial&&roomId===currentRoomId){latestParticipants=[];hideMatch();updateStartButton();}
   if(serial===participantRequestSerial&&roomId===currentRoomId)
    $('onlineParticipantsStatus').textContent='参加者一覧の取得に失敗しました: '+(e instanceof Error?e.message:String(e));
  }finally{participantRequestBusy=false}
@@ -170,7 +200,7 @@ async function restoreRoom(){
   if(saved){
    let old;try{old=JSON.parse(saved)}catch{}
    const matching=data.rooms.find(r=>r.room_code===old?.room_code&&r.participant_id===old?.participant_id);
-   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching);else{selectedRoom.room_status=matching.room_status;updateStartButton()}}
+   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching);else{selectedRoom={...selectedRoom,...matching};updateStartButton();if(matching.room_status==='playing')showMatch(selectedRoom)}}
    else{localStorage.removeItem(ROOM_STORAGE_PREFIX+user.id);clearRoomDisplay()}
   }
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
