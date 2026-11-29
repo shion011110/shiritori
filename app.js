@@ -119,7 +119,10 @@ function showMatch(room){
   try{sessionStorage.setItem('shiritori-skip-auto-restore','1')}catch{}
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
- matchPanel.append(back,heading,info,list,settings,turn,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
+ const kana=document.createElement('p');
+ kana.textContent=room.initial_kana?'最初の文字：'+room.initial_kana:'最初の文字を取得中です';
+ kana.style.cssText='text-align:center;font-weight:bold;font-size:1.3rem;';
+ matchPanel.append(back,heading,info,list,settings,turn,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
