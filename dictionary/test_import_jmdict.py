@@ -10,7 +10,7 @@ class ImportTests(unittest.TestCase):
         xml = """<JMdict>
         <entry><k_ele><keb>林檎</keb></k_ele><r_ele><reb>リンゴ</reb></r_ele>
         <sense><pos>noun (common) (futsuumeishi)</pos></sense></entry>
-        <entry><k_ele><keb>寝る</keb></k_ele><r_ele><reb>ねる</reb></r_ele>
+        <entry><k_ele><keb>寝る</keb></k_ele><r_ele><reb>ね.る</reb></r_ele>
         <sense><pos>verb</pos></sense></entry>
         <entry><k_ele><keb>ネル</keb></k_ele><r_ele><reb>ねる</reb></r_ele>
         <sense><pos>noun (common) (futsuumeishi)</pos></sense></entry>
