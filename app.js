@@ -52,7 +52,12 @@ startButton.addEventListener('click',async()=>{
   if(error)throw new Error(await functionError(error));
   const room=Array.isArray(data?.room)?data.room[0]:data?.room;
   if(!data?.success||room?.room_id!==roomId||room?.room_status!=='playing')throw new Error('開始結果を確認できませんでした。');
-  if(currentRoomId===roomId){selectedRoom.room_status='playing';await restoreRoom();onlineMessage('対戦を開始しました（対戦画面は準備中）。');}
+  if(currentRoomId===roomId){
+   selectedRoom.room_status='playing';
+   showMatch(selectedRoom);
+   onlineMessage('対戦を開始しました（対戦画面は準備中）。');
+   void refreshParticipants();
+  }
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
@@ -64,6 +69,7 @@ function showMatch(room){
   matchPanel.setAttribute('aria-label','対戦画面');
   document.getElementById('app').append(matchPanel);
  }
+ document.body.classList.add('in-game');
  document.querySelector('.title-screen').style.display='none';
  $('setup').style.display='none';
  matchPanel.replaceChildren();
@@ -75,7 +81,7 @@ function showMatch(room){
  matchPanel.append(heading,info,note,list);
 }
 function hideMatch(){
- if(matchPanel){matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
+ if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
 }
 let participantRequestBusy=false;
 let participantRequestSerial=0;
@@ -125,11 +131,12 @@ async function refreshParticipants(){
   if(!verified){clearRoomDisplay();onlineMessage('ルームへの参加状態を確認できませんでした。');return;}
   selectedRoom={...selectedRoom,...verified};
   if(verified.room_status==='playing')showMatch(verified);
+  else if(selectedRoom.room_status!=='playing'&&!startBusy)hideMatch();
   if(data.max_players===2||data.max_players===3)selectedRoom.max_players=data.max_players;
   updateStartButton();
   $('onlineParticipantsStatus').textContent=`参加者 ${data.participants.length}名・約5秒ごとに更新`;
  }catch(e){
-  if(serial===participantRequestSerial&&roomId===currentRoomId){latestParticipants=[];hideMatch();updateStartButton();}
+  if(serial===participantRequestSerial&&roomId===currentRoomId){latestParticipants=[];updateStartButton();}
   if(serial===participantRequestSerial&&roomId===currentRoomId)
    $('onlineParticipantsStatus').textContent='参加者一覧の取得に失敗しました: '+(e instanceof Error?e.message:String(e));
  }finally{participantRequestBusy=false}
