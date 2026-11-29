@@ -104,7 +104,14 @@ function showMatch(room){
  note.textContent=hasLength?'対戦開始！ ターン進行は準備中です。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
  const settings=document.createElement('p');
  if(hasLength)settings.textContent='ゴール：'+length+'文字 ｜ 爆弾：'+room.bomb_count+'個 ｜ 先攻：'+(room.first_player==='random'?'ランダム':'プレイヤー'+(Number(room.first_player)+1))+' ｜ 重複：'+(room.duplicate_penalty==='eliminate'?'即敗退':'再入力');
- matchPanel.append(heading,info,list,settings,note,buildMatchBoard(boardLength));
+ const back=document.createElement('button');
+ back.type='button';back.className='home-link';back.textContent='← TOPへ戻る';
+ back.addEventListener('click',()=>{
+  if(!window.confirm('対戦への参加状態を維持したままTOPへ戻りますか？'))return;
+  try{sessionStorage.setItem('shiritori-skip-auto-restore','1')}catch{}
+  const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
+ });
+ matchPanel.append(back,heading,info,list,settings,note,buildMatchBoard(boardLength));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
@@ -178,6 +185,7 @@ function getSavedMaxPlayers(roomId){
  try{return Number(localStorage.getItem('shiritori-room-capacity:'+roomId))||null}catch{return null}
 }
 function storeRoom(userId,room,role){
+ try{sessionStorage.removeItem('shiritori-skip-auto-restore')}catch{}
  try{localStorage.setItem(ROOM_STORAGE_PREFIX+userId,JSON.stringify({room_code:room.room_code,participant_id:room.participant_id,role,player_number:room.player_number??1}));}catch{}
 }
 function clearRoomDisplay(){
@@ -229,7 +237,9 @@ async function restoreRoom(){
   if(!data?.success||!Array.isArray(data.rooms))throw new Error('ルーム一覧の形式が正しくありません。');
   renderMyRooms(data.rooms);
   // The server is authoritative. Never display an unverified locally cached room.
-  const saved=localStorage.getItem(ROOM_STORAGE_PREFIX+user.id);
+  let skipRestore=false;
+  try{skipRestore=sessionStorage.getItem('shiritori-skip-auto-restore')==='1'}catch{}
+  const saved=skipRestore?null:localStorage.getItem(ROOM_STORAGE_PREFIX+user.id);
   if(saved){
    let old;try{old=JSON.parse(saved)}catch{}
    const matching=data.rooms.find(r=>r.room_code===old?.room_code&&r.participant_id===old?.participant_id);
