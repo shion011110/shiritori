@@ -118,11 +118,11 @@ body[data-page="home"]:not(.in-game) .title-screen{
 }
 
 /* Game settings: keep all five controls on a single horizontal row. */
-#createSettings .fields{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#createSettings .fields{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 #createSettings .fields>label{min-width:0}
 #createSettings .fields input,#createSettings .fields select{min-width:0;width:100%}
 @media(max-width:680px){
-  #createSettings .fields{grid-template-columns:repeat(5,minmax(135px,1fr));overflow-x:auto;padding-bottom:8px}
+  #createSettings .fields{grid-template-columns:repeat(6,minmax(135px,1fr));overflow-x:auto;padding-bottom:8px}
 }
 
 /* Official mascots on create/join pages. Decorative only; forms remain usable. */
