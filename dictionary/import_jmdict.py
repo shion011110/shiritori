@@ -27,6 +27,12 @@ def quote(value):
     return "'" + value.replace("'", "''") + "'"
 
 
+def reading_key(value):
+    # JMdict may use a dot to mark an okurigana boundary; it is not
+    # a phonetic distinction for the game, so compare the plain kana.
+    return re.sub(r'[.・･]', '', kana(value))
+
+
 def clean_headword(value):
     if not value:
         return False
@@ -78,7 +84,7 @@ def rows(path):
         senses = entry.findall('sense')
         for sense, pos in zip(senses, sense_pos(senses)):
             if not pos or any(tag != COMMON_NOUN for tag in pos):
-                banned.update(applicable_readings(sense, readings))
+                banned.update(reading_key(value) for value in applicable_readings(sense, readings))
 
     # Pass 2: retain only common-noun readings not banned anywhere.
     seen = set()
@@ -93,7 +99,7 @@ def rows(path):
             for reading in readings:
                 original = reading.findtext('reb', '')
                 normalized = kana(original)
-                if not KANA_RE.fullmatch(normalized) or original in banned:
+                if not KANA_RE.fullmatch(normalized) or reading_key(original) in banned:
                     continue
                 if not clean_headword(original):
                     continue
