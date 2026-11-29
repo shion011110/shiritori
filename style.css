@@ -194,3 +194,7 @@ body[data-page="create"] #setup,body[data-page="join"] #setup{overflow:visible}
   border-color:#1d4ed8!important;
   color:#fff!important;
 }
+
+/* Enabled match start uses the normal clickable cursor. */
+#startMatch:not(:disabled){cursor:pointer;}
+#startMatch:disabled{cursor:not-allowed;}
