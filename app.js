@@ -84,7 +84,7 @@ function buildMatchBoard(length, bombPositions=[],letters=''){
 let matchPanel=null;
 let wordDraft='',wordDraftKey='',submitBusy=false,wordMessage='';
 function showMatch(room){
- if(room?.room_status!=='playing'||room.participant_status!=='active'||room.participant_role!=='player')return;
+ if(!['playing','finished'].includes(room?.room_status)||!['active','eliminated'].includes(room.participant_status)||room.participant_role!=='player')return;
  if(!matchPanel){
   matchPanel=document.createElement('section');matchPanel.className='panel';matchPanel.style.cssText='max-width:800px;margin:24px auto;padding:24px;background:#fffbea;border-radius:16px;';
   matchPanel.setAttribute('aria-label','対戦画面');
@@ -95,7 +95,7 @@ function showMatch(room){
  $('setup').style.display='none';
  const focused=matchPanel.querySelector('input[data-word-draft]');
  // Do not interrupt typing or Japanese IME composition during polling.
- if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number+':'+room.turn_number&&Number(room.current_player_number)===Number(room.player_number))return;
+ if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number+':'+room.turn_number&&room.room_status==='playing'&&room.participant_status==='active'&&Number(room.current_player_number)===Number(room.player_number))return;
  matchPanel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='しりとり対戦';
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ プレイヤー'+room.player_number+'：'+room.display_name;
@@ -112,9 +112,10 @@ function showMatch(room){
  turn.setAttribute('role','status');
  const current=Number(room.current_player_number);
  const validTurn=Number.isInteger(current)&&current>=1&&current<=Number(room.max_players);
- const mine=validTurn&&current===Number(room.player_number);
+ const mine=room.room_status==='playing'&&room.participant_status==='active'&&validTurn&&current===Number(room.player_number);
  const person=latestParticipants.find(p=>Number(p.player_number)===current);
  turn.textContent=validTurn?(mine?'あなたのターンです':(person?.display_name||'プレイヤー'+current)+'さんのターンです'):'ターン情報を取得中です';
+ if(room.room_status==='finished'){const winner=latestParticipants.find(p=>Number(p.player_number)===Number(room.winner_player_number));turn.textContent=room.winner_player_number?(Number(room.winner_player_number)===Number(room.player_number)?'🏆 あなたの勝利！':'対戦終了：'+(winner?.display_name||'プレイヤー'+room.winner_player_number)+'さんの勝利'):'対戦終了';}else if(room.participant_status==='eliminated'){turn.textContent='敗退しました。残りの対戦を観戦できます。';}
  turn.style.cssText='padding:12px;border-radius:8px;font-weight:bold;text-align:center;background:'+(mine?'#d9f5d5':'#e7f1ff')+';color:#25435b;';
  const back=document.createElement('button');
  back.type='button';back.className='home-link';back.textContent='← TOPへ戻る';
@@ -152,7 +153,7 @@ function showMatch(room){
  }catch(e){wordMessage='送信エラー：'+e.message;}
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
- entry.append(label,input,feedback,confirm,message);
+ entry.append(label,input,feedback,confirm,message);if(room.room_status==='finished'||room.participant_status==='eliminated'){label.hidden=true;input.hidden=true;feedback.hidden=true;confirm.hidden=true;}
  matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||''));
 }
 function hideMatch(){
@@ -174,7 +175,7 @@ function selectOnlineRoom(room){
  latestParticipants=[];
  updateStartButton();
  showRoom(room.room_code);
- if(room.room_status==='playing')showMatch(selectedRoom);
+ if(['playing','finished'].includes(room.room_status))showMatch(selectedRoom);
  if(currentRoomId){$('onlineParticipants').hidden=false;void refreshParticipants()}
 }
 function renderParticipants(people){
@@ -205,7 +206,7 @@ async function refreshParticipants(){
   const verified=membership.data.rooms.find(r=>r.room_id===roomId&&r.participant_id===selectedRoom?.participant_id);
   if(!verified){clearRoomDisplay();onlineMessage('ルームへの参加状態を確認できませんでした。');return;}
   selectedRoom={...selectedRoom,...verified};
-  if(verified.room_status==='playing')showMatch(verified);
+  if(['playing','finished'].includes(verified.room_status))showMatch(verified);
   else if(selectedRoom.room_status!=='playing'&&!startBusy)hideMatch();
   if(data.max_players===2||data.max_players===3)selectedRoom.max_players=data.max_players;
   updateStartButton();
@@ -244,7 +245,7 @@ function renderMyRooms(rooms){
   if(!/^[0-9]{6}$/.test(room.room_code)||typeof room.participant_id!=='string')continue;
   const item=document.createElement('div');item.className='saved-room-item';
   const info=document.createElement('span');
-  const status=room.room_status==='playing'?'対戦中':'待機中';
+  const status=room.room_status==='finished'?'終了':room.room_status==='playing'?'対戦中':'待機中';
   info.textContent=`ルーム ${room.room_code}｜${room.display_name}｜プレイヤー${room.player_number??'—'}｜${status}`;
   const button=document.createElement('button');button.type='button';button.textContent='このルームに復帰';
   button.addEventListener('click',async()=>{
@@ -285,7 +286,7 @@ async function restoreRoom(){
   if(saved){
    let old;try{old=JSON.parse(saved)}catch{}
    const matching=data.rooms.find(r=>r.room_code===old?.room_code&&r.participant_id===old?.participant_id);
-   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching);else{selectedRoom={...selectedRoom,...matching};updateStartButton();if(matching.room_status==='playing')showMatch(selectedRoom)}}
+   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching);else{selectedRoom={...selectedRoom,...matching};updateStartButton();if(['playing','finished'].includes(matching.room_status))showMatch(selectedRoom)}}
    else{localStorage.removeItem(ROOM_STORAGE_PREFIX+user.id);clearRoomDisplay()}
   }
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
