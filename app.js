@@ -82,6 +82,7 @@ function buildMatchBoard(length, bombPositions=[]){
  return board;
 }
 let matchPanel=null;
+let wordDraft='',wordDraftKey='';
 function showMatch(room){
  if(room?.room_status!=='playing'||room.participant_status!=='active'||room.participant_role!=='player')return;
  if(!matchPanel){
@@ -92,6 +93,9 @@ function showMatch(room){
  document.body.classList.add('in-game');
  document.querySelector('.title-screen').style.display='none';
  $('setup').style.display='none';
+ const focused=matchPanel.querySelector('input[data-word-draft]');
+ // Do not interrupt typing or Japanese IME composition during polling.
+ if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number&&Number(room.current_player_number)===Number(room.player_number))return;
  matchPanel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='しりとり対戦';
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ プレイヤー'+room.player_number+'：'+room.display_name;
@@ -122,7 +126,18 @@ function showMatch(room){
  const kana=document.createElement('p');
  kana.textContent=room.initial_kana?'最初の文字：'+room.initial_kana:'最初の文字を取得中です';
  kana.style.cssText='text-align:center;font-weight:bold;font-size:1.3rem;';
- matchPanel.append(back,heading,info,list,settings,turn,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
+ const draftKey=room.room_id+':'+room.current_player_number;
+ if(wordDraftKey!==draftKey){wordDraft='';wordDraftKey=draftKey;}
+ const entry=document.createElement('div');
+ const label=document.createElement('label');label.textContent='単語を入力（ひらがな）';label.htmlFor='matchWord';
+ const input=document.createElement('input');input.id='matchWord';input.dataset.wordDraft='1';input.type='text';input.autocomplete='off';input.maxLength=90;input.value=wordDraft;input.disabled=!mine||!room.initial_kana;
+ input.style.cssText='display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;';
+ const feedback=document.createElement('p');feedback.setAttribute('role','status');
+ const confirm=document.createElement('button');confirm.type='button';confirm.textContent='確定（準備中）';confirm.disabled=true;
+ function preview(){wordDraft=input.value;const chars=Array.from(wordDraft);feedback.textContent=chars.length+'文字'+(wordDraft&&!/^[ぁ-ゖー]+$/.test(wordDraft)?' ｜ ひらがなで入力してください':'');}
+ input.addEventListener('input',preview);preview();
+ entry.append(label,input,feedback,confirm);
+ matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
