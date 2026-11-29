@@ -25,6 +25,7 @@ let currentRoomCode='';
 let currentRoomId='';
 let selectedRoom=null;
 let latestParticipants=[];
+let startBusy=false;
 const startButton=$('startMatch');
 const startHint=$('startMatchHint');
 function updateStartButton(){
@@ -35,11 +36,26 @@ function updateStartButton(){
  const maxPlayers=Number(selectedRoom?.max_players);
  const active=latestParticipants.filter(p=>p.player_number!=null&&p.participant_status==='active');
  const ready=(maxPlayers===2||maxPlayers===3)&&active.length===maxPlayers&&new Set(active.map(p=>Number(p.player_number))).size===maxPlayers;
- startButton.disabled=true; // STEP 4-4: enable only after start API is connected.
- startButton.classList.toggle('is-ready',ready);
- startHint.textContent=ready?'参加人数が揃いました（開始処理の接続待ち）。':(maxPlayers===2||maxPlayers===3?`参加者を待っています（${active.length}/${maxPlayers}人）`:'対戦人数を確認できないため、開始できません。');
+ const started=selectedRoom?.room_status==='playing';
+ startButton.disabled=!ready||startBusy||started;
+ startButton.classList.toggle('is-ready',ready&&!started&&!startBusy);
+ startHint.textContent=started?'対戦を開始しました（対戦画面は準備中）。':startBusy?'開始処理中…':ready?'参加人数が揃いました。':(maxPlayers===2||maxPlayers===3?`参加者を待っています（${active.length}/${maxPlayers}人）`:'対戦人数を確認できないため、開始できません。');
 }
 
+startButton.addEventListener('click',async()=>{
+ if(startButton.disabled||startBusy||!currentRoomId)return;
+ const roomId=currentRoomId;
+ startBusy=true;updateStartButton();
+ try{
+  const client=await onlineClient();
+  const {data,error}=await client.functions.invoke('shiritori-start-room',{body:{room_id:roomId}});
+  if(error)throw new Error(await functionError(error));
+  const room=Array.isArray(data?.room)?data.room[0]:data?.room;
+  if(!data?.success||room?.room_id!==roomId||room?.room_status!=='playing')throw new Error('開始結果を確認できませんでした。');
+  if(currentRoomId===roomId){selectedRoom.room_status='playing';await restoreRoom();onlineMessage('対戦を開始しました（対戦画面は準備中）。');}
+ }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
+ finally{startBusy=false;updateStartButton()}
+});
 let participantRequestBusy=false;
 let participantRequestSerial=0;
 const PARTICIPANT_REFRESH_MS=5000;
@@ -83,6 +99,7 @@ async function refreshParticipants(){
   updateStartButton();
   $('onlineParticipantsStatus').textContent=`参加者 ${data.participants.length}名・約5秒ごとに更新`;
  }catch(e){
+  if(serial===participantRequestSerial&&roomId===currentRoomId){latestParticipants=[];updateStartButton();}
   if(serial===participantRequestSerial&&roomId===currentRoomId)
    $('onlineParticipantsStatus').textContent='参加者一覧の取得に失敗しました: '+(e instanceof Error?e.message:String(e));
  }finally{participantRequestBusy=false}
@@ -153,7 +170,7 @@ async function restoreRoom(){
   if(saved){
    let old;try{old=JSON.parse(saved)}catch{}
    const matching=data.rooms.find(r=>r.room_code===old?.room_code&&r.participant_id===old?.participant_id);
-   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching)}
+   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching);else{selectedRoom.room_status=matching.room_status;updateStartButton()}}
    else{localStorage.removeItem(ROOM_STORAGE_PREFIX+user.id);clearRoomDisplay()}
   }
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
