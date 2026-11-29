@@ -198,3 +198,20 @@ body[data-page="create"] #setup,body[data-page="join"] #setup{overflow:visible}
 /* Enabled match start uses the normal clickable cursor. */
 #startMatch:not(:disabled){cursor:pointer;}
 #startMatch:disabled{cursor:not-allowed;}
+
+/* Responsive online match */
+.match-panel{width:100%;max-width:800px;margin:24px auto;padding:clamp(12px,3vw,24px);background:#fffbea;border-radius:20px;box-sizing:border-box}
+.match-panel h2{text-align:center;margin:12px 0}
+.match-players{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}
+.match-players li{background:#fff;border:1px solid #c7d7e9;border-radius:12px;padding:8px 12px;overflow-wrap:anywhere}
+.match-settings{font-size:13px;line-height:1.8;color:#5b5360}
+.match-panel [data-match-clock]{background:#fff;border:2px solid #ffda79;border-radius:12px;padding:12px;color:#70451d}
+.match-kana{background:#e5f5ff;border-radius:12px;padding:10px;color:#1764a0}
+.match-entry{background:#fff;border:2px solid #c7d7e9;border-radius:14px;padding:14px}
+.match-entry input{font-size:18px}
+.match-confirm{width:100%;min-height:44px;background:linear-gradient(#6ed4ff,#1681eb);color:white;border-color:#2178cb}
+.match-confirm:disabled{background:#e5e7eb;color:#596475;border-color:#bfc5ce;opacity:1}
+.match-entry p{overflow-wrap:anywhere;margin:8px 0}
+.title-watch:not(:disabled){cursor:pointer}
+body.in-game #app{justify-content:flex-start!important}
+@media(max-width:680px){#createSettings .fields{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.match-panel{margin:12px auto}.match-panel .cell{border-width:1px!important;border-radius:5px!important}.match-panel .cell>span:first-child{top:1px!important;left:2px!important}.match-players li{font-size:13px;padding:6px 8px}}
