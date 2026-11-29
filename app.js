@@ -39,7 +39,7 @@ function updateStartButton(){
  const started=selectedRoom?.room_status==='playing';
  startButton.disabled=!ready||startBusy||started;
  startButton.classList.toggle('is-ready',ready&&!started&&!startBusy);
- startHint.textContent=started?'対戦を開始しました（対戦画面は準備中）。':startBusy?'開始処理中…':ready?'参加人数が揃いました。':(maxPlayers===2||maxPlayers===3?`参加者を待っています（${active.length}/${maxPlayers}人）`:'対戦人数を確認できないため、開始できません。');
+ startHint.textContent=started?'対戦を開始しました。':startBusy?'開始処理中…':ready?'参加人数が揃いました。':(maxPlayers===2||maxPlayers===3?`参加者を待っています（${active.length}/${maxPlayers}人）`:'対戦人数を確認できないため、開始できません。');
 }
 
 startButton.addEventListener('click',async()=>{
@@ -55,7 +55,7 @@ startButton.addEventListener('click',async()=>{
   if(currentRoomId===roomId){
    selectedRoom.room_status='playing';
    showMatch(selectedRoom);
-   onlineMessage('対戦を開始しました（対戦画面は準備中）。');
+   onlineMessage('対戦を開始しました。');
    void refreshParticipants();
   }
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
@@ -103,9 +103,9 @@ function showMatch(room){
  matchPanel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='しりとり対戦';
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ '+(room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number)+'：'+room.display_name;
- const note=document.createElement('p');note.textContent='対戦開始！ 盤面・ターン進行は準備中です。';
+ const note=document.createElement('p');note.textContent='対戦開始！';
  const list=document.createElement('ul');
- for(const p of latestParticipants){const li=document.createElement('li');li.textContent='プレイヤー'+(p.player_number??'—')+'：'+p.display_name;list.append(li)}
+ for(const p of latestParticipants){const li=document.createElement('li');li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='eliminated'?'（敗退）':p.participant_status==='disconnected'?'（切断中）':'');list.append(li)}
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
@@ -119,7 +119,7 @@ function showMatch(room){
  const validTurn=Number.isInteger(current)&&current>=1&&current<=Number(room.max_players);
  const mine=!room.paused_at&&room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active'&&validTurn&&current===Number(room.player_number);
  const person=latestParticipants.find(p=>Number(p.player_number)===current);
- turn.textContent=validTurn?(mine?'あなたのターンです':(person?.display_name||'プレイヤー'+current)+'さんのターンです'):'ターン情報を取得中です';
+ turn.textContent=room.paused_at?'接続待ち・対戦一時停止':validTurn?(mine?'あなたのターンです':(person?.display_name||'プレイヤー'+current)+'さんのターンです'):'ターン情報を取得中です';
  if(room.room_status==='finished'){const winner=latestParticipants.find(p=>Number(p.player_number)===Number(room.winner_player_number));turn.textContent=room.winner_player_number?(Number(room.winner_player_number)===Number(room.player_number)?'🏆 あなたの勝利！':'対戦終了：'+(winner?.display_name||'プレイヤー'+room.winner_player_number)+'さんの勝利'):'対戦終了';}else if(room.participant_status==='eliminated'){turn.textContent='敗退しました。残りの対戦を観戦できます。';}
  turn.style.cssText='padding:12px;border-radius:8px;font-weight:bold;text-align:center;background:'+(mine?'#d9f5d5':'#e7f1ff')+';color:#25435b;';
  const back=document.createElement('button');
@@ -364,13 +364,13 @@ async function runOnline(action){
   }
   showRoom(result.room_code);saveName(name);
   await restoreRoom();
-  onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます（オンライン対戦は未実装）。`:`ルーム ${result.room_code} に参加しました。プレイヤー${result.player_number}です（オンライン対戦は未実装）。`);
+  onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます。`:`ルーム ${result.room_code} に${action==='watch'?'観戦者として':'プレイヤー'+result.player_number+'として'}参加しました。`);
  }catch(e){onlineMessage('エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false}
 }
 $('createRoom').addEventListener('click',()=>runOnline('create'));
 $('joinRoom').addEventListener('click',()=>runOnline('join'));
-const watchButton=document.createElement('button');watchButton.type='button';watchButton.textContent='観戦する';$('joinRoomArea').append(watchButton);watchButton.addEventListener('click',()=>runOnline('watch'));const topWatch=document.querySelector('.title-watch');if(topWatch){topWatch.disabled=false;topWatch.removeAttribute('title');topWatch.textContent='◉ 観戦する';topWatch.addEventListener('click',()=>{$('goJoin').click();$('joinCode').focus();});}
+const watchButton=document.createElement('button');watchButton.type='button';watchButton.textContent='観戦する';$('joinRoomArea').append(watchButton);watchButton.addEventListener('click',()=>runOnline('watch'));const topWatch=document.querySelector('.title-watch');if(topWatch){topWatch.disabled=false;topWatch.removeAttribute('title');topWatch.textContent='◉ 観戦する';topWatch.addEventListener('click',()=>{location.href='?page=join&watch=1';});}
 $('refreshMyRooms').addEventListener('click',restoreRoom);
 async function copyRoomText(value){
  try{await navigator.clipboard.writeText(value);onlineMessage('コピーしました。')}
@@ -378,6 +378,7 @@ async function copyRoomText(value){
 }
 
 $('copyInvite').addEventListener('click',()=>{if(currentRoomCode)copyRoomText($('inviteUrl').value)});
+if(new URLSearchParams(location.search).get('watch')==='1'){$('joinRoom').hidden=true;watchButton.textContent='観戦ルームに参加';$('pageTitle').textContent='ルームを観戦する';}
 const incomingRoom=new URLSearchParams(window.location.search).get('room');
 if(incomingRoom){
  if(/^[0-9]{6}$/.test(incomingRoom)){$('joinCode').value=incomingRoom;onlineMessage(`招待コード ${incomingRoom} を読み込みました。名前を入力し「オンラインルームに参加」を押してください。`)}
