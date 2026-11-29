@@ -153,7 +153,7 @@ function showMatch(room){
  if(error)throw new Error(await functionError(error));
  if(!data?.success||!data.result)throw new Error('応答が正しくありません');
  const result=data.result;
- const labels={TIMEOUT:'時間切れです',PAUSED:'接続待ちのため停止中です',WRONG_FIRST_KANA:'開始文字が違います',DUPLICATE:'使用済みの単語です',INVALID_KANA:'入力文字が正しくありません',INVALID_LONG_VOWEL:'長音を確認してください',ACCEPTED:'確定しました',OVERSHOOT:'ゴールを超過しました',BOMB:'爆弾に到達しました',FORBIDDEN_END:'禁止終了文字です',GOAL:'ゴールに到達しました'};
+ const labels={DICTIONARY_UNKNOWN:'辞書に登録されていない単語です',DICTIONARY_NOT_ALLOWED:'この単語は使用できません',TIMEOUT:'時間切れです',PAUSED:'接続待ちのため停止中です',WRONG_FIRST_KANA:'開始文字が違います',DUPLICATE:'使用済みの単語です',INVALID_KANA:'入力文字が正しくありません',INVALID_LONG_VOWEL:'長音を確認してください',ACCEPTED:'確定しました',OVERSHOOT:'ゴールを超過しました',BOMB:'爆弾に到達しました',FORBIDDEN_END:'禁止終了文字です',GOAL:'ゴールに到達しました'};
  wordMessage=labels[result.reason]||result.reason||'処理完了';
  if(result.valid){wordDraft='';input.value='';}
  }catch(e){wordMessage='送信エラー：'+e.message;}
