@@ -104,6 +104,14 @@ function showMatch(room){
  note.textContent=hasLength?'対戦開始！ ターン進行は準備中です。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
  const settings=document.createElement('p');
  if(hasLength)settings.textContent='ゴール：'+length+'文字 ｜ 爆弾：'+room.bomb_count+'個 ｜ 爆弾の位置：'+(room.bomb_visibility==='hidden'?'非表示':'表示')+' ｜ 先攻：'+(room.first_player==='random'?'ランダム':'プレイヤー'+(Number(room.first_player)+1))+' ｜ 重複：'+(room.duplicate_penalty==='eliminate'?'即敗退':'再入力');
+ const turn=document.createElement('p');
+ turn.setAttribute('role','status');
+ const current=Number(room.current_player_number);
+ const validTurn=Number.isInteger(current)&&current>=1&&current<=Number(room.max_players);
+ const mine=validTurn&&current===Number(room.player_number);
+ const person=latestParticipants.find(p=>Number(p.player_number)===current);
+ turn.textContent=validTurn?(mine?'あなたのターンです':(person?.display_name||'プレイヤー'+current)+'さんのターンです'):'ターン情報を取得中です';
+ turn.style.cssText='padding:12px;border-radius:8px;font-weight:bold;text-align:center;background:'+(mine?'#d9f5d5':'#e7f1ff')+';color:#25435b;';
  const back=document.createElement('button');
  back.type='button';back.className='home-link';back.textContent='← TOPへ戻る';
  back.addEventListener('click',()=>{
@@ -111,7 +119,7 @@ function showMatch(room){
   try{sessionStorage.setItem('shiritori-skip-auto-restore','1')}catch{}
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
- matchPanel.append(back,heading,info,list,settings,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
+ matchPanel.append(back,heading,info,list,settings,turn,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
