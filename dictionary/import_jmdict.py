@@ -6,6 +6,7 @@ This intentionally prefers false negatives over allowing non-noun readings.
 Data: JMdict / EDRDG, CC BY-SA 4.0.
 https://www.edrdg.org/edrdg/licence.html
 """
+import csv
 import gzip
 import re
 import sys
@@ -121,6 +122,12 @@ def main():
     if len(sys.argv) < 3:
         raise SystemExit('usage: import_jmdict.py JMdict_e.gz YYYY-MM-DD')
     source = 'JMdict:' + sys.argv[2]
+    if len(sys.argv) > 3 and sys.argv[3] == '--csv':
+        writer = csv.writer(sys.stdout, lineterminator='\\n')
+        writer.writerow(['reading', 'headword', 'category', 'source'])
+        for reading, head in rows(sys.argv[1]):
+            writer.writerow([reading, head, 'common_noun', source])
+        return
     print('BEGIN;')
     print('SET LOCAL standard_conforming_strings = on;')
     print("DELETE FROM public.shiritori_dictionary WHERE source LIKE 'JMdict:%';")
