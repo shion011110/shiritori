@@ -1,0 +1,30 @@
+name: Dictionary validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'dictionary/**'
+      - '.github/workflows/dictionary-check.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline regression tests
+        run: python3 -m unittest discover -s dictionary -p 'test_*.py'
+      - name: Fetch official dictionary
+        run: curl --fail --location --retry 2 --max-time 180 https://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz -o /tmp/JMdict_e.gz
+      - name: Generate and validate SQL
+        run: |
+          python3 dictionary/import_jmdict.py /tmp/JMdict_e.gz "$(date -u +%F)" > /tmp/jmdict.sql
+          test "$(grep -c '^INSERT INTO' /tmp/jmdict.sql)" -gt 0
+          tail -n 1 /tmp/jmdict.sql | grep -Fx 'COMMIT;'
+          wc -c /tmp/jmdict.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jmdict-sql
+          path: /tmp/jmdict.sql
+          retention-days: 3
