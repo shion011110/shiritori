@@ -61,7 +61,7 @@ startButton.addEventListener('click',async()=>{
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
-function buildMatchBoard(length){
+function buildMatchBoard(length, bombPositions=[]){
  const board=document.createElement('div');
  board.className='board';
  board.setAttribute('aria-label','S字型盤面');
@@ -76,7 +76,7 @@ function buildMatchBoard(length){
    const number=document.createElement('span');number.textContent=String(n);number.style.cssText='position:absolute;top:2px;left:4px;font-size:clamp(8px,1.4vw,12px);';
    cell.append(number);
    if(n===length){const flag=document.createElement('span');flag.textContent='🏁';flag.style.fontSize='clamp(12px,3vw,28px)';cell.append(flag);}
-   board.append(cell);
+   if(n!==length&&bombPositions.includes(n)){const bomb=document.createElement('span');bomb.textContent='💣';bomb.style.fontSize='clamp(12px,3vw,28px)';cell.append(bomb);cell.setAttribute('aria-label',n+'マス目 爆弾');}board.append(cell);
   }
  }
  return board;
@@ -111,7 +111,7 @@ function showMatch(room){
   try{sessionStorage.setItem('shiritori-skip-auto-restore','1')}catch{}
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
- matchPanel.append(back,heading,info,list,settings,note,buildMatchBoard(boardLength));
+ matchPanel.append(back,heading,info,list,settings,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
