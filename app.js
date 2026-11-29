@@ -61,6 +61,26 @@ startButton.addEventListener('click',async()=>{
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
+function buildMatchBoard(length){
+ const board=document.createElement('div');
+ board.className='board';
+ board.setAttribute('aria-label','S字型盤面');
+ board.style.cssText='display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(2px,0.6vw,6px);width:100%;margin:16px 0;';
+ for(let row=0;row<length/9;row++){
+  for(let col=0;col<9;col++){
+   const n=row*9+(row%2===0?col+1:9-col);
+   const cell=document.createElement('div');
+   cell.className='cell'+(n===length?' goal':'');
+   cell.style.cssText='position:relative;aspect-ratio:1;min-width:0;background:'+(n===length?'#ffdf75':'#fff')+';border:2px solid '+(n===length?'#d99b24':'#9ec8e8')+';border-radius:8px;color:#70451d;display:flex;align-items:center;justify-content:center;';
+   cell.setAttribute('aria-label',n===length?'ゴール '+n+'マス目':n+'マス目');
+   const number=document.createElement('span');number.textContent=String(n);number.style.cssText='position:absolute;top:2px;left:4px;font-size:clamp(8px,1.4vw,12px);';
+   cell.append(number);
+   if(n===length){const flag=document.createElement('span');flag.textContent='🏁';flag.style.fontSize='clamp(12px,3vw,28px)';cell.append(flag);}
+   board.append(cell);
+  }
+ }
+ return board;
+}
 let matchPanel=null;
 function showMatch(room){
  if(room?.room_status!=='playing'||room.participant_status!=='active'||room.participant_role!=='player')return;
@@ -78,7 +98,11 @@ function showMatch(room){
  const note=document.createElement('p');note.textContent='対戦開始！ 盤面・ターン進行は準備中です。';
  const list=document.createElement('ul');
  for(const p of latestParticipants){const li=document.createElement('li');li.textContent='プレイヤー'+(p.player_number??'—')+'：'+p.display_name;list.append(li)}
- matchPanel.append(heading,info,note,list);
+ const length=Number(room.goal_length);
+ const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
+ const boardLength=hasLength?length:18;
+ note.textContent=hasLength?'対戦開始！ ターン進行は準備中です。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
+ matchPanel.append(heading,info,list,note,buildMatchBoard(boardLength));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
