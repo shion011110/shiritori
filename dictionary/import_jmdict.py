@@ -123,7 +123,7 @@ def main():
         raise SystemExit('usage: import_jmdict.py JMdict_e.gz YYYY-MM-DD')
     source = 'JMdict:' + sys.argv[2]
     if len(sys.argv) > 3 and sys.argv[3] == '--csv':
-        writer = csv.writer(sys.stdout, lineterminator='\\n')
+        writer = csv.writer(sys.stdout, lineterminator='\n')
         writer.writerow(['reading', 'headword', 'category', 'source'])
         for reading, head in rows(sys.argv[1]):
             writer.writerow([reading, head, 'common_noun', source])
