@@ -125,7 +125,7 @@ function showMatch(room){
  const back=document.createElement('button');
  back.type='button';back.className='home-link';back.textContent='← TOPへ戻る';
  back.addEventListener('click',()=>{
-  if(!window.confirm('対戦への参加状態を維持したままTOPへ戻りますか？'))return;
+  if(room.room_status==='playing'&&room.participant_role==='player'&&room.participant_status==='active'&&!window.confirm('TOPへ戻ると切断扱いになる場合があります。戻りますか？'))return;
   try{sessionStorage.setItem('shiritori-skip-auto-restore','1')}catch{}
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
@@ -159,7 +159,7 @@ function showMatch(room){
  }catch(e){wordMessage='送信エラー：'+e.message;}
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
- entry.append(label,input,feedback,confirm,message);if(room.participant_role==='spectator'||room.room_status==='finished'||room.participant_status==='eliminated'){label.hidden=true;input.hidden=true;feedback.hidden=true;confirm.hidden=true;}
+ entry.append(label,input,feedback,confirm,message);if(room.participant_role==='spectator'||room.room_status==='finished'||room.participant_status==='eliminated'){label.hidden=true;input.hidden=true;feedback.hidden=true;confirm.hidden=true;entry.hidden=true;}
  matchPanel.append(back,heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]),entry);renderClock();
 }
 function hideMatch(){
@@ -199,18 +199,18 @@ async function refreshParticipants(){
  participantRequestBusy=true;const serial=participantRequestSerial;
  try{
   const client=await onlineClient();
-  const {data,error}=await client.functions.invoke('shiritori-get-room-participants',{body:{room_id:roomId}});
-  if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
-  if(error)throw new Error(await functionError(error));
-  if(!data?.success||!Array.isArray(data.participants))throw new Error('参加者一覧の形式が正しくありません。');
-  renderParticipants(data.participants);
-  latestParticipants=data.participants;
   const membership=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
   if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
   if(membership.error)throw new Error(await functionError(membership.error));
   if(!membership.data?.success||!Array.isArray(membership.data.rooms))throw new Error('ルーム情報を確認できませんでした。');
   const verified=membership.data.rooms.find(r=>r.room_id===roomId&&r.participant_id===selectedRoom?.participant_id);
   if(!verified){clearRoomDisplay();onlineMessage('ルームへの参加状態を確認できませんでした。');return;}
+  const {data,error}=await client.functions.invoke('shiritori-get-room-participants',{body:{room_id:roomId}});
+  if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
+  if(error)throw new Error(await functionError(error));
+  if(!data?.success||!Array.isArray(data.participants))throw new Error('参加者一覧の形式が正しくありません。');
+  renderParticipants(data.participants);
+  latestParticipants=data.participants;
   selectedRoom={...selectedRoom,...verified};
   if(['playing','finished'].includes(verified.room_status))showMatch(verified);
   else if(selectedRoom.room_status!=='playing'&&!startBusy)hideMatch();
