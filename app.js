@@ -82,6 +82,9 @@ function buildMatchBoard(length, bombPositions=[],letters='',revealed=[]){
  return board;
 }
 let matchPanel=null;
+let clockSnapshot=null;
+function renderClock(){const el=matchPanel?.querySelector('[data-match-clock]');if(!el||!clockSnapshot)return;const {room,received}=clockSnapshot;if(room.room_status==='finished'){el.textContent='対戦終了';return;}if(!room.turn_started_at||!room.server_now){el.textContent='時間情報を取得中';return;}const end=room.paused_at?Date.parse(room.paused_at):Date.parse(room.server_now)+performance.now()-received;const elapsed=Math.max(0,(end-Date.parse(room.turn_started_at))/1000);const main=Number(room.remaining_main_seconds??0);const remaining=Math.max(0,Math.ceil(Math.min(Number(room.turn_limit_seconds),main+Number(room.byoyomi_seconds))-elapsed));el.textContent=(room.paused_at?'接続待ち・時計停止 ｜ ':'')+'残り '+remaining+'秒 ｜ 持ち時間 '+Math.max(0,Math.ceil(main-elapsed))+'秒'+(elapsed>=main?' ｜ 秒読み':'');}
+setInterval(renderClock,250);
 let wordDraft='',wordDraftKey='',submitBusy=false,wordMessage='';
 function showMatch(room){
  if(!['playing','finished'].includes(room?.room_status)||!['active','eliminated'].includes(room.participant_status)||!['player','spectator'].includes(room.participant_role))return;
@@ -93,9 +96,10 @@ function showMatch(room){
  document.body.classList.add('in-game');
  document.querySelector('.title-screen').style.display='none';
  $('setup').style.display='none';
+ clockSnapshot={room,received:performance.now()};renderClock();
  const focused=matchPanel.querySelector('input[data-word-draft]');
  // Do not interrupt typing or Japanese IME composition during polling.
- if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number+':'+room.turn_number&&room.room_status==='playing'&&room.participant_status==='active'&&Number(room.current_player_number)===Number(room.player_number))return;
+ if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number+':'+room.turn_number&&!room.paused_at&&room.room_status==='playing'&&room.participant_status==='active'&&Number(room.current_player_number)===Number(room.player_number))return;
  matchPanel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='しりとり対戦';
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ '+(room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number)+'：'+room.display_name;
@@ -113,7 +117,7 @@ function showMatch(room){
  turn.setAttribute('role','status');
  const current=Number(room.current_player_number);
  const validTurn=Number.isInteger(current)&&current>=1&&current<=Number(room.max_players);
- const mine=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active'&&validTurn&&current===Number(room.player_number);
+ const mine=!room.paused_at&&room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active'&&validTurn&&current===Number(room.player_number);
  const person=latestParticipants.find(p=>Number(p.player_number)===current);
  turn.textContent=validTurn?(mine?'あなたのターンです':(person?.display_name||'プレイヤー'+current)+'さんのターンです'):'ターン情報を取得中です';
  if(room.room_status==='finished'){const winner=latestParticipants.find(p=>Number(p.player_number)===Number(room.winner_player_number));turn.textContent=room.winner_player_number?(Number(room.winner_player_number)===Number(room.player_number)?'🏆 あなたの勝利！':'対戦終了：'+(winner?.display_name||'プレイヤー'+room.winner_player_number)+'さんの勝利'):'対戦終了';}else if(room.participant_status==='eliminated'){turn.textContent='敗退しました。残りの対戦を観戦できます。';}
@@ -125,6 +129,7 @@ function showMatch(room){
   try{sessionStorage.setItem('shiritori-skip-auto-restore','1')}catch{}
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
+ const clock=document.createElement('p');clock.dataset.matchClock='1';clock.style.cssText='font-weight:bold;text-align:center;font-variant-numeric:tabular-nums;';
  const kana=document.createElement('p');
  kana.textContent=room.initial_kana?'開始文字：'+(room.required_kana||room.initial_kana):'最初の文字を取得中です';
  kana.style.cssText='text-align:center;font-weight:bold;font-size:1.3rem;';
@@ -148,14 +153,14 @@ function showMatch(room){
  if(error)throw new Error(await functionError(error));
  if(!data?.success||!data.result)throw new Error('応答が正しくありません');
  const result=data.result;
- const labels={WRONG_FIRST_KANA:'開始文字が違います',DUPLICATE:'使用済みの単語です',INVALID_KANA:'入力文字が正しくありません',INVALID_LONG_VOWEL:'長音を確認してください',ACCEPTED:'確定しました',OVERSHOOT:'ゴールを超過しました',BOMB:'爆弾に到達しました',FORBIDDEN_END:'禁止終了文字です',GOAL:'ゴールに到達しました'};
+ const labels={TIMEOUT:'時間切れです',PAUSED:'接続待ちのため停止中です',WRONG_FIRST_KANA:'開始文字が違います',DUPLICATE:'使用済みの単語です',INVALID_KANA:'入力文字が正しくありません',INVALID_LONG_VOWEL:'長音を確認してください',ACCEPTED:'確定しました',OVERSHOOT:'ゴールを超過しました',BOMB:'爆弾に到達しました',FORBIDDEN_END:'禁止終了文字です',GOAL:'ゴールに到達しました'};
  wordMessage=labels[result.reason]||result.reason||'処理完了';
  if(result.valid){wordDraft='';input.value='';}
  }catch(e){wordMessage='送信エラー：'+e.message;}
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
  entry.append(label,input,feedback,confirm,message);if(room.participant_role==='spectator'||room.room_status==='finished'||room.participant_status==='eliminated'){label.hidden=true;input.hidden=true;feedback.hidden=true;confirm.hidden=true;}
- matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));
+ matchPanel.append(back,heading,info,list,settings,turn,clock,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));renderClock();
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
@@ -190,7 +195,7 @@ function renderParticipants(people){
 }
 async function refreshParticipants(){
  const roomId=currentRoomId;
- if(!roomId||participantRequestBusy||document.hidden)return;
+ if(!roomId||participantRequestBusy)return;
  participantRequestBusy=true;const serial=participantRequestSerial;
  try{
   const client=await onlineClient();
@@ -261,7 +266,7 @@ function renderMyRooms(rooms){
     if(!active)throw new Error('このルームは復帰対象ではありません。一覧を更新してください。');
     storeRoom(user.id,active,active.player_number===1?'creator':'participant');
     selectOnlineRoom(active);
-    onlineMessage(`ルーム ${active.room_code} を選択しました。プレイヤー${active.player_number}です（オンライン対戦への再接続は未実装）。`);
+    onlineMessage(`ルーム ${active.room_code} を選択しました。プレイヤー${active.player_number}です。`);
    }catch(e){onlineMessage('復帰エラー: '+(e instanceof Error?e.message:String(e)))}
   });
   item.append(info,button);holder.append(item);
