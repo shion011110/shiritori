@@ -16,7 +16,13 @@ jobs:
       - name: Run offline regression tests
         run: python3 -m unittest discover -s dictionary -p 'test_*.py'
       - name: Fetch official dictionary
-        run: curl --fail --location --retry 2 --max-time 180 https://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz -o /tmp/JMdict_e.gz
+        run: |
+          for host in www.edrdg.org ftp.edrdg.org; do
+            if curl --fail --location --connect-timeout 15 --max-time 90 "https://$host/pub/Nihongo/JMdict_e.gz" -o /tmp/JMdict_e.gz && gzip -t /tmp/JMdict_e.gz; then
+              exit 0
+            fi
+          done
+          exit 1
       - name: Generate and validate SQL
         run: |
           python3 dictionary/import_jmdict.py /tmp/JMdict_e.gz "$(date -u +%F)" > /tmp/jmdict.sql
