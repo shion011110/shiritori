@@ -102,7 +102,9 @@ function showMatch(room){
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
  note.textContent=hasLength?'対戦開始！ ターン進行は準備中です。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
- matchPanel.append(heading,info,list,note,buildMatchBoard(boardLength));
+ const settings=document.createElement('p');
+ if(hasLength)settings.textContent='ゴール：'+length+'文字 ｜ 爆弾：'+room.bomb_count+'個 ｜ 先攻：'+(room.first_player==='random'?'ランダム':'プレイヤー'+(Number(room.first_player)+1))+' ｜ 重複：'+(room.duplicate_penalty==='eliminate'?'即敗退':'再入力');
+ matchPanel.append(heading,info,list,settings,note,buildMatchBoard(boardLength));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
@@ -282,7 +284,9 @@ async function runOnline(action){
   if(!validName(name))throw new Error('プレイヤー1の名前を1〜12文字のひらがな・カタカナ・英数字で入力してください。');
   let functionName,body;
   if(action==='create'){
-   functionName='shiritori-create-room';body={max_players:Number($('players').value),display_name:name};
+   functionName='shiritori-create-room';body={max_players:Number($('players').value),display_name:name,goal_length:Number($('goal').value),bomb_count:Number($('bombs').value),first_player:$('first').value,duplicate_penalty:$('duplicate').value};
+   if(!Number.isInteger(body.bomb_count)||body.bomb_count<1||body.bomb_count>=body.goal_length)throw new Error('爆弾数は1〜'+(body.goal_length-1)+'個にしてください。');
+   if(body.first_player==='2'&&body.max_players===2)throw new Error('2人対戦ではプレイヤー3を先攻に指定できません。');
   }else{
    const code=$('joinCode').value.trim();
    if(!/^[0-9]{6}$/.test(code))throw new Error('参加するルームコードは6桁の数字で入力してください。');
