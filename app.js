@@ -61,7 +61,7 @@ startButton.addEventListener('click',async()=>{
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
-function buildMatchBoard(length, bombPositions=[]){
+function buildMatchBoard(length, bombPositions=[],letters=''){
  const board=document.createElement('div');
  board.className='board';
  board.setAttribute('aria-label','S字型盤面');
@@ -76,13 +76,13 @@ function buildMatchBoard(length, bombPositions=[]){
    const number=document.createElement('span');number.textContent=String(n);number.style.cssText='position:absolute;top:2px;left:4px;font-size:clamp(8px,1.4vw,12px);';
    cell.append(number);
    if(n===length){const flag=document.createElement('span');flag.textContent='🏁';flag.style.fontSize='clamp(12px,3vw,28px)';cell.append(flag);}
-   if(n!==length&&bombPositions.includes(n)){const bomb=document.createElement('span');bomb.textContent='💣';bomb.style.fontSize='clamp(12px,3vw,28px)';cell.append(bomb);cell.setAttribute('aria-label',n+'マス目 爆弾');}board.append(cell);
+   if(n!==length&&bombPositions.includes(n)){const bomb=document.createElement('span');bomb.textContent='💣';bomb.style.fontSize='clamp(12px,3vw,28px)';cell.append(bomb);cell.setAttribute('aria-label',n+'マス目 爆弾');}if(letters[n-1]){const letter=document.createElement('span');letter.textContent=letters[n-1];letter.style.cssText='font-weight:bold;font-size:clamp(12px,3vw,28px);';if(n===length)cell.lastElementChild.remove();cell.append(letter);}board.append(cell);
   }
  }
  return board;
 }
 let matchPanel=null;
-let wordDraft='',wordDraftKey='';
+let wordDraft='',wordDraftKey='',submitBusy=false,wordMessage='';
 function showMatch(room){
  if(room?.room_status!=='playing'||room.participant_status!=='active'||room.participant_role!=='player')return;
  if(!matchPanel){
@@ -95,7 +95,7 @@ function showMatch(room){
  $('setup').style.display='none';
  const focused=matchPanel.querySelector('input[data-word-draft]');
  // Do not interrupt typing or Japanese IME composition during polling.
- if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number&&Number(room.current_player_number)===Number(room.player_number))return;
+ if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number+':'+room.turn_number&&Number(room.current_player_number)===Number(room.player_number))return;
  matchPanel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='しりとり対戦';
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ プレイヤー'+room.player_number+'：'+room.display_name;
@@ -105,7 +105,7 @@ function showMatch(room){
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
- note.textContent=hasLength?'対戦開始！ ターン進行は準備中です。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
+ note.textContent=hasLength?'確定した文字は全プレイヤーに共有されます。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
  const settings=document.createElement('p');
  if(hasLength)settings.textContent='ゴール：'+length+'文字 ｜ 爆弾：'+room.bomb_count+'個 ｜ 爆弾の位置：'+(room.bomb_visibility==='hidden'?'非表示':'表示')+' ｜ 先攻：'+(room.first_player==='random'?'ランダム':'プレイヤー'+(Number(room.first_player)+1))+' ｜ 重複：'+(room.duplicate_penalty==='eliminate'?'即敗退':'再入力');
  const turn=document.createElement('p');
@@ -124,20 +124,36 @@ function showMatch(room){
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
  const kana=document.createElement('p');
- kana.textContent=room.initial_kana?'最初の文字：'+room.initial_kana:'最初の文字を取得中です';
+ kana.textContent=room.initial_kana?'開始文字：'+(room.required_kana||room.initial_kana):'最初の文字を取得中です';
  kana.style.cssText='text-align:center;font-weight:bold;font-size:1.3rem;';
- const draftKey=room.room_id+':'+room.current_player_number;
+ const draftKey=room.room_id+':'+room.current_player_number+':'+room.turn_number;
  if(wordDraftKey!==draftKey){wordDraft='';wordDraftKey=draftKey;}
  const entry=document.createElement('div');
  const label=document.createElement('label');label.textContent='単語を入力（ひらがな）';label.htmlFor='matchWord';
- const input=document.createElement('input');input.id='matchWord';input.dataset.wordDraft='1';input.type='text';input.autocomplete='off';input.maxLength=90;input.value=wordDraft;input.disabled=!mine||!room.initial_kana;
+ const input=document.createElement('input');input.id='matchWord';input.dataset.wordDraft='1';input.type='text';input.autocomplete='off';input.maxLength=90;input.value=wordDraft;input.disabled=!mine||!room.initial_kana||submitBusy;
  input.style.cssText='display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;';
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
- const confirm=document.createElement('button');confirm.type='button';confirm.textContent='確定（準備中）';confirm.disabled=true;
- function preview(){wordDraft=input.value;const chars=Array.from(wordDraft);feedback.textContent=chars.length+'文字'+(wordDraft&&!/^[ぁ-ゖー]+$/.test(wordDraft)?' ｜ ひらがなで入力してください':'');}
+ const confirm=document.createElement('button');confirm.type='button';confirm.textContent='確定';confirm.disabled=true;
+ function preview(){wordDraft=input.value;confirm.disabled=submitBusy||!mine||!room.initial_kana||!Number.isInteger(room.turn_number)||!/^[ぁ-ゖ][ぁ-ゖー]{0,89}$/.test(wordDraft);const chars=Array.from(wordDraft);feedback.textContent=chars.length+'文字'+(wordDraft&&!/^[ぁ-ゖー]+$/.test(wordDraft)?' ｜ ひらがなで入力してください':'');}
  input.addEventListener('input',preview);preview();
- entry.append(label,input,feedback,confirm);
- matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[]));
+ const message=document.createElement('p');message.setAttribute('role','status');message.textContent=wordMessage;
+ confirm.addEventListener('click',async()=>{
+ if(submitBusy||confirm.disabled||currentRoomId!==room.room_id)return;
+ submitBusy=true;confirm.disabled=true;input.disabled=true;wordMessage='送信中…';message.textContent=wordMessage;
+ try{
+ const client=await onlineClient();
+ const {data,error}=await client.functions.invoke('shiritori-submit-turn',{body:{room_id:room.room_id,turn_number:room.turn_number,word:input.value}});
+ if(error)throw new Error(await functionError(error));
+ if(!data?.success||!data.result)throw new Error('応答が正しくありません');
+ const result=data.result;
+ const labels={WRONG_FIRST_KANA:'開始文字が違います',DUPLICATE:'使用済みの単語です',INVALID_KANA:'入力文字が正しくありません',INVALID_LONG_VOWEL:'長音を確認してください',ACCEPTED:'確定しました',OVERSHOOT:'ゴールを超過しました',BOMB:'爆弾に到達しました',FORBIDDEN_END:'禁止終了文字です',GOAL:'ゴールに到達しました'};
+ wordMessage=labels[result.reason]||result.reason||'処理完了';
+ if(result.valid){wordDraft='';input.value='';}
+ }catch(e){wordMessage='送信エラー：'+e.message;}
+ finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
+ });
+ entry.append(label,input,feedback,confirm,message);
+ matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||''));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
