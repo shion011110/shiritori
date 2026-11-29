@@ -61,7 +61,7 @@ startButton.addEventListener('click',async()=>{
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
-function buildMatchBoard(length, bombPositions=[],letters=''){
+function buildMatchBoard(length, bombPositions=[],letters='',revealed=[]){
  const board=document.createElement('div');
  board.className='board';
  board.setAttribute('aria-label','S字型盤面');
@@ -76,7 +76,7 @@ function buildMatchBoard(length, bombPositions=[],letters=''){
    const number=document.createElement('span');number.textContent=String(n);number.style.cssText='position:absolute;top:2px;left:4px;font-size:clamp(8px,1.4vw,12px);';
    cell.append(number);
    if(n===length){const flag=document.createElement('span');flag.textContent='🏁';flag.style.fontSize='clamp(12px,3vw,28px)';cell.append(flag);}
-   if(n!==length&&bombPositions.includes(n)){const bomb=document.createElement('span');bomb.textContent='💣';bomb.style.fontSize='clamp(12px,3vw,28px)';cell.append(bomb);cell.setAttribute('aria-label',n+'マス目 爆弾');}if(letters[n-1]){const letter=document.createElement('span');letter.textContent=letters[n-1];letter.style.cssText='font-weight:bold;font-size:clamp(12px,3vw,28px);';if(n===length)cell.lastElementChild.remove();cell.append(letter);}board.append(cell);
+   if(n!==length&&(bombPositions.includes(n)||revealed.includes(n))){const bomb=document.createElement('span');bomb.textContent=revealed.includes(n)?'💥':'💣';bomb.style.fontSize='clamp(12px,3vw,28px)';cell.append(bomb);cell.setAttribute('aria-label',n+'マス目 '+(revealed.includes(n)?'爆発済み':'爆弾'));}if(letters[n-1]){const letter=document.createElement('span');letter.textContent=letters[n-1];letter.style.cssText='font-weight:bold;font-size:clamp(12px,3vw,28px);';if(n===length)cell.lastElementChild.remove();cell.append(letter);}board.append(cell);
   }
  }
  return board;
@@ -105,7 +105,8 @@ function showMatch(room){
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
- note.textContent=hasLength?'確定した文字は全プレイヤーに共有されます。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
+ if(room.last_turn_reason==='BOMB')note.textContent='爆弾が爆発しました！';
+ else note.textContent=hasLength?'確定した文字は全プレイヤーに共有されます。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
  const settings=document.createElement('p');
  if(hasLength)settings.textContent='ゴール：'+length+'文字 ｜ 爆弾：'+room.bomb_count+'個 ｜ 爆弾の位置：'+(room.bomb_visibility==='hidden'?'非表示':'表示')+' ｜ 先攻：'+(room.first_player==='random'?'ランダム':'プレイヤー'+(Number(room.first_player)+1))+' ｜ 重複：'+(room.duplicate_penalty==='eliminate'?'即敗退':'再入力');
  const turn=document.createElement('p');
@@ -154,7 +155,7 @@ function showMatch(room){
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
  entry.append(label,input,feedback,confirm,message);if(room.room_status==='finished'||room.participant_status==='eliminated'){label.hidden=true;input.hidden=true;feedback.hidden=true;confirm.hidden=true;}
- matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||''));
+ matchPanel.append(back,heading,info,list,settings,turn,kana,note,entry,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
