@@ -1,0 +1,247 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const goalSelect=$('goal');for(let n=18;n<=90;n+=9){const o=document.createElement('option');o.value=n;o.textContent=`${n}文字`;goalSelect.append(o)}
+const NAME_STORAGE_KEY='shiritori-last-player-name';
+function savedName(){try{return localStorage.getItem(NAME_STORAGE_KEY)||''}catch{return ''}}
+function saveName(name){try{localStorage.setItem(NAME_STORAGE_KEY,name)}catch{}}
+function validName(name){return [...name].length>=1&&[...name].length<=12&&/^[ぁ-ゖァ-ヺA-Za-z0-9]+$/u.test(name)}
+function updateNameFields(){
+ const holder=$('playerNames');
+ const existing=holder.querySelector('input')?.value;
+ holder.replaceChildren();
+ const label=document.createElement('label');
+ label.textContent='プレイヤー名（1〜12文字）';
+ const input=document.createElement('input');
+ input.type='text';input.maxLength=12;input.autocomplete='off';
+ input.dataset.playerName='0';input.placeholder='プレイヤー名';
+ input.value=existing??savedName();
+ input.addEventListener('input',()=>{$('nameError').textContent=''});
+ label.append(input);holder.append(label);
+}
+updateNameFields();
+// Online room management only. Local gameplay removed.
+
+let currentRoomCode='';
+let currentRoomId='';
+let selectedRoom=null;
+let latestParticipants=[];
+const startButton=$('startMatch');
+const startHint=$('startMatchHint');
+function updateStartButton(){
+ const isCreator=selectedRoom?.player_number===1;
+ const area=$('startMatchArea');
+ area.hidden=!currentRoomId||!isCreator;
+ if(area.hidden)return;
+ const maxPlayers=Number(selectedRoom?.max_players);
+ const active=latestParticipants.filter(p=>p.player_number!=null&&p.participant_status==='active');
+ const ready=(maxPlayers===2||maxPlayers===3)&&active.length===maxPlayers&&new Set(active.map(p=>Number(p.player_number))).size===maxPlayers;
+ startButton.disabled=true; // STEP 4-4: enable only after start API is connected.
+ startButton.classList.toggle('is-ready',ready);
+ startHint.textContent=ready?'参加人数が揃いました（開始処理の接続待ち）。':(maxPlayers===2||maxPlayers===3?`参加者を待っています（${active.length}/${maxPlayers}人）`:'対戦人数を確認できないため、開始できません。');
+}
+
+let participantRequestBusy=false;
+let participantRequestSerial=0;
+const PARTICIPANT_REFRESH_MS=5000;
+function clearParticipants(){
+ participantRequestSerial++;currentRoomId='';selectedRoom=null;latestParticipants=[];updateStartButton();
+ $('onlineParticipants').hidden=true;
+ $('onlineParticipantsList').replaceChildren();
+ $('onlineParticipantsStatus').textContent='';
+}
+function selectOnlineRoom(room){
+ clearParticipants();
+ currentRoomId=room.room_id||'';
+ selectedRoom={...room,max_players:room.max_players??getSavedMaxPlayers(room.room_id)};
+ latestParticipants=[];
+ updateStartButton();
+ showRoom(room.room_code);
+ if(currentRoomId){$('onlineParticipants').hidden=false;void refreshParticipants()}
+}
+function renderParticipants(people){
+ const list=$('onlineParticipantsList');list.replaceChildren();
+ for(const p of people){
+  const li=document.createElement('li');
+  li.textContent=`${p.player_number==null?'観戦者':`プレイヤー${p.player_number}`}：${p.display_name}（${p.participant_status==='active'?'参加中':p.participant_status}）`;
+  list.append(li);
+ }
+ if(!people.length){const li=document.createElement('li');li.textContent='参加者がいません。';list.append(li)}
+}
+async function refreshParticipants(){
+ const roomId=currentRoomId;
+ if(!roomId||participantRequestBusy||document.hidden)return;
+ participantRequestBusy=true;const serial=participantRequestSerial;
+ try{
+  const client=await onlineClient();
+  const {data,error}=await client.functions.invoke('shiritori-get-room-participants',{body:{room_id:roomId}});
+  if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
+  if(error)throw new Error(await functionError(error));
+  if(!data?.success||!Array.isArray(data.participants))throw new Error('参加者一覧の形式が正しくありません。');
+  renderParticipants(data.participants);
+  latestParticipants=data.participants;
+  if(data.max_players===2||data.max_players===3)selectedRoom.max_players=data.max_players;
+  updateStartButton();
+  $('onlineParticipantsStatus').textContent=`参加者 ${data.participants.length}名・約5秒ごとに更新`;
+ }catch(e){
+  if(serial===participantRequestSerial&&roomId===currentRoomId)
+   $('onlineParticipantsStatus').textContent='参加者一覧の取得に失敗しました: '+(e instanceof Error?e.message:String(e));
+ }finally{participantRequestBusy=false}
+}
+setInterval(()=>{void refreshParticipants()},PARTICIPANT_REFRESH_MS);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshParticipants()});
+$('refreshParticipants').addEventListener('click',()=>{void refreshParticipants()});
+let onlineBusy=false;
+let onlineClientPromise;
+const PROJECT_URL='https://rubgsteqxfrnlrmdwlvr.supabase.co';
+const ROOM_STORAGE_PREFIX='shiritori-online-room-v1:';
+function getSavedMaxPlayers(roomId){
+ try{return Number(localStorage.getItem('shiritori-room-capacity:'+roomId))||null}catch{return null}
+}
+function storeRoom(userId,room,role){
+ try{localStorage.setItem(ROOM_STORAGE_PREFIX+userId,JSON.stringify({room_code:room.room_code,participant_id:room.participant_id,role,player_number:room.player_number??1}));}catch{}
+}
+function clearRoomDisplay(){
+ clearParticipants();currentRoomCode='';$('inviteUrl').value='';
+ $('copyInvite').disabled=true;
+}
+function renderMyRooms(rooms){
+ const holder=$('myRoomsList');holder.replaceChildren();
+ $('myRoomsPanel').hidden=false;
+ if(!rooms.length){
+  const p=document.createElement('p');p.className='note';p.textContent='現在参加中のルームはありません。';holder.append(p);return;
+ }
+ for(const room of rooms){
+  if(!/^[0-9]{6}$/.test(room.room_code)||typeof room.participant_id!=='string')continue;
+  const item=document.createElement('div');item.className='saved-room-item';
+  const info=document.createElement('span');
+  const status=room.room_status==='playing'?'対戦中':'待機中';
+  info.textContent=`ルーム ${room.room_code}｜${room.display_name}｜プレイヤー${room.player_number??'—'}｜${status}`;
+  const button=document.createElement('button');button.type='button';button.textContent='このルームに復帰';
+  button.addEventListener('click',async()=>{
+   try{
+    const client=await onlineClient();
+    const {data:{user},error}=await client.auth.getUser();
+    if(error||!user)throw new Error('認証情報を確認できませんでした。');
+    // Verify the selected membership still exists before restoring it.
+    const {data,error:rpcError}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+    if(rpcError)throw new Error(await functionError(rpcError));
+    const active=(data?.rooms||[]).find(r=>r.room_id===room.room_id&&r.participant_id===room.participant_id);
+    if(!active)throw new Error('このルームは復帰対象ではありません。一覧を更新してください。');
+    storeRoom(user.id,active,active.player_number===1?'creator':'participant');
+    selectOnlineRoom(active);
+    onlineMessage(`ルーム ${active.room_code} を選択しました。プレイヤー${active.player_number}です（オンライン対戦への再接続は未実装）。`);
+   }catch(e){onlineMessage('復帰エラー: '+(e instanceof Error?e.message:String(e)))}
+  });
+  item.append(info,button);holder.append(item);
+ }
+}
+async function restoreRoom(){
+ const button=$('refreshMyRooms');button.disabled=true;
+ try{
+  const client=await onlineClient();
+  const {data:{session},error:sessionError}=await client.auth.getSession();
+  if(sessionError)throw new Error('認証情報を取得できませんでした。');
+  if(!session){$('myRoomsPanel').hidden=true;return;}
+  const {data:{user},error:userError}=await client.auth.getUser();
+  if(userError||!user)throw new Error('認証情報を確認できませんでした。');
+  const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+  if(error)throw new Error(await functionError(error));
+  if(!data?.success||!Array.isArray(data.rooms))throw new Error('ルーム一覧の形式が正しくありません。');
+  renderMyRooms(data.rooms);
+  // The server is authoritative. Never display an unverified locally cached room.
+  const saved=localStorage.getItem(ROOM_STORAGE_PREFIX+user.id);
+  if(saved){
+   let old;try{old=JSON.parse(saved)}catch{}
+   const matching=data.rooms.find(r=>r.room_code===old?.room_code&&r.participant_id===old?.participant_id);
+   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching)}
+   else{localStorage.removeItem(ROOM_STORAGE_PREFIX+user.id);clearRoomDisplay()}
+  }
+  if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
+  else if(data.rooms.length===1)onlineMessage('参加中のルームが1件あります。一覧から復帰できます。');
+  else onlineMessage('現在参加中のルームはありません。');
+ }catch(e){onlineMessage('ルーム一覧取得エラー: '+(e instanceof Error?e.message:String(e)))}
+ finally{button.disabled=false}
+}
+function onlineMessage(message){$('roomMessage').textContent=message}
+function onlineKey(){return window.SHIRITORI_CONFIG?.publishableKey?.trim()||''}
+async function onlineClient(){
+ if(!onlineKey()||onlineKey()==='ここにPublishable key')throw new Error('config.js にPublishable keyを設定してください。');
+ if(!onlineClientPromise)onlineClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>createClient(PROJECT_URL,onlineKey(),{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}));
+ return onlineClientPromise;
+}
+async function ensureAnonymousSession(client){
+ const {data,error}=await client.auth.getSession();
+ if(error)throw new Error('認証セッションの取得に失敗しました。');
+ if(data.session){
+  const {data:userData,error:userError}=await client.auth.getUser();
+  if(!userError&&userData.user)return;
+  await client.auth.signOut();
+ }
+ const {error:signInError}=await client.auth.signInAnonymously();
+ if(signInError)throw new Error('匿名サインインに失敗しました: '+signInError.message);
+}
+async function functionError(error){
+ if(error?.context instanceof Response){
+  try{const data=await error.context.clone().json();if(typeof data?.error==='string')return data.error}catch{}
+ }
+ return error?.message||'通信エラーが発生しました。';
+}
+function showRoom(code){
+ currentRoomCode=code;
+ 
+ const url=new URL(window.location.href);url.searchParams.set('page','join');url.searchParams.set('room',code);
+ $('inviteUrl').value=url.toString();
+ $('copyInvite').disabled=false;
+ $('joinCode').value=code;
+}
+async function runOnline(action){
+ if(onlineBusy)return;
+ onlineBusy=true;$('createRoom').disabled=true;$('joinRoom').disabled=true;
+ onlineMessage('認証・通信中です…');
+ try{
+  const client=await onlineClient();await ensureAnonymousSession(client);
+  const name=$('playerNames').querySelector('input')?.value.trim()||'';
+  if(!validName(name))throw new Error('プレイヤー1の名前を1〜12文字のひらがな・カタカナ・英数字で入力してください。');
+  let functionName,body;
+  if(action==='create'){
+   functionName='shiritori-create-room';body={max_players:Number($('players').value),display_name:name};
+  }else{
+   const code=$('joinCode').value.trim();
+   if(!/^[0-9]{6}$/.test(code))throw new Error('参加するルームコードは6桁の数字で入力してください。');
+   functionName='shiritori-join-room';body={room_code:code,display_name:name};
+  }
+  const {data,error}=await client.functions.invoke(functionName,{body});
+  if(error)throw new Error(await functionError(error));
+  const result=action==='create'?data?.room:data?.participant;
+  if(!data?.success||!result||!/^[0-9]{6}$/.test(result.room_code))throw new Error('サーバーから正しいルーム情報が返りませんでした。');
+  const {data:{user}}=await client.auth.getUser();
+  if(user){
+   if(action==='create'&&result.room_id){
+    try{localStorage.setItem('shiritori-room-capacity:'+result.room_id,String(Number($('players').value)))}catch{}
+   }
+   storeRoom(user.id,result,action==='create'?'creator':'participant');
+  }
+  showRoom(result.room_code);saveName(name);
+  await restoreRoom();
+  onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます（オンライン対戦は未実装）。`:`ルーム ${result.room_code} に参加しました。プレイヤー${result.player_number}です（オンライン対戦は未実装）。`);
+ }catch(e){onlineMessage('エラー: '+(e instanceof Error?e.message:String(e)))}
+ finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false}
+}
+$('createRoom').addEventListener('click',()=>runOnline('create'));
+$('joinRoom').addEventListener('click',()=>runOnline('join'));
+$('refreshMyRooms').addEventListener('click',restoreRoom);
+async function copyRoomText(value){
+ try{await navigator.clipboard.writeText(value);onlineMessage('コピーしました。')}
+ catch{onlineMessage('コピーできませんでした。文字列を選択して手動でコピーしてください。');$('inviteUrl').focus();$('inviteUrl').select()}
+}
+
+$('copyInvite').addEventListener('click',()=>{if(currentRoomCode)copyRoomText($('inviteUrl').value)});
+const incomingRoom=new URLSearchParams(window.location.search).get('room');
+if(incomingRoom){
+ if(/^[0-9]{6}$/.test(incomingRoom)){$('joinCode').value=incomingRoom;onlineMessage(`招待コード ${incomingRoom} を読み込みました。名前を入力し「オンラインルームに参加」を押してください。`)}
+ else onlineMessage('招待コードの形式が正しくありません。');
+}
+
+// Restore only a room previously created/joined by the same signed-in user.
+// No API calls create or join a room during page loading.
+restoreRoom();
