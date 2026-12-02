@@ -215,3 +215,10 @@ body[data-page="create"] #setup,body[data-page="join"] #setup{overflow:visible}
 .title-watch:not(:disabled){cursor:pointer}
 body.in-game #app{justify-content:flex-start!important}
 @media(max-width:680px){#createSettings .fields{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.match-panel{margin:12px auto}.match-panel .cell{border-width:1px!important;border-radius:5px!important}.match-panel .cell>span:first-child{top:1px!important;left:2px!important}.match-players li{font-size:13px;padding:6px 8px}}
+
+/* TOP artwork includes outer sky margin; keep its native proportions. */
+body[data-page="home"]:not(.in-game) .title-screen{aspect-ratio:1787/864;height:auto;width:min(100%,calc((100svh - 32px)*1787/864));background-size:100% 100%;background-position:center;filter:none;border-radius:0}
+.title-menu{left:33%;top:43%;width:34%;height:40%;background:none;border:0;box-shadow:none;padding:2% 0;gap:7%}
+.title-menu:before,.title-menu:after{content:'';width:clamp(12px,2vw,28px);aspect-ratio:1;background:#ffcf36;top:0;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cellipse cx='8' cy='15' rx='5' ry='7' transform='rotate(-25 8 15)'/%3E%3Cellipse cx='17' cy='8' rx='5' ry='7'/%3E%3Cellipse cx='28' cy='9' rx='5' ry='7'/%3E%3Cellipse cx='35' cy='18' rx='4' ry='6'/%3E%3Cpath d='M9 30Q8 23 20 19Q28 18 34 30Q35 39 23 35Q8 40 9 30Z'/%3E%3C/svg%3E") center/contain no-repeat}
+.title-action{width:94%;height:29%;font-size:clamp(12px,1.8vw,27px)}
+@media(max-width:700px){body[data-page="home"]:not(.in-game) .title-screen{aspect-ratio:auto;height:390px;background-size:auto 100%}.title-menu{left:12%;width:76%;top:43%;height:42%}.title-action{font-size:clamp(14px,3.6vw,22px)}}
