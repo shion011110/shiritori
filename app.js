@@ -335,7 +335,7 @@ function onlineMessage(message){$('roomMessage').textContent=message}
 function onlineKey(){return window.SHIRITORI_CONFIG?.publishableKey?.trim()||''}
 async function onlineClient(){
  if(!onlineKey()||onlineKey()==='ここにPublishable key')throw new Error('config.js にPublishable keyを設定してください。');
- if(!onlineClientPromise)onlineClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>createClient(PROJECT_URL,onlineKey(),{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}));
+ if(!onlineClientPromise)onlineClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>createClient(PROJECT_URL,onlineKey(),{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})).catch(error=>{onlineClientPromise=undefined;throw error;});
  return onlineClientPromise;
 }
 async function ensureAnonymousSession(client){
