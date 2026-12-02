@@ -272,12 +272,19 @@ function renderMyRooms(rooms){
   item.append(info,button);holder.append(item);
  }
 }
-function showRestoreDialog(rooms){
+const RESTORE_HIDE_KEY='shiritori-restore-hidden-until';
+let restoreHiddenUntil=0;
+function restoreIsHidden(){
+ try{restoreHiddenUntil=Number(localStorage.getItem(RESTORE_HIDE_KEY))||0}catch{}
+ return restoreHiddenUntil>Date.now();
+}
+function showRestoreDialog(rooms,manual=false,message=''){
  const choices=rooms.filter(r=>r.room_status==='playing'&&/^[0-9]{6}$/.test(r.room_code)&&typeof r.participant_id==='string');
- if(!choices.length||document.getElementById('restoreRoomDialog'))return;
+ if((!manual&&(!choices.length||restoreIsHidden()))||document.getElementById('restoreRoomDialog'))return;
  const dialog=document.createElement('dialog');dialog.id='restoreRoomDialog';dialog.className='restore-room-dialog';dialog.setAttribute('aria-labelledby','restoreRoomTitle');
- const heading=document.createElement('h2');heading.id='restoreRoomTitle';heading.textContent='対戦中のルームがあります';
- const note=document.createElement('p');note.textContent='復帰するルームを選んでください。';
+ const heading=document.createElement('h2');heading.id='restoreRoomTitle';heading.textContent=choices.length?'対戦中のルームがあります':'対戦中のルーム一覧';
+ const preference=document.createElement('label');preference.className='restore-hide-preference';const check=document.createElement('input');check.type='checkbox';check.checked=restoreIsHidden();check.addEventListener('change',()=>{restoreHiddenUntil=check.checked?Date.now()+86400000:0;try{if(check.checked)localStorage.setItem(RESTORE_HIDE_KEY,String(restoreHiddenUntil));else localStorage.removeItem(RESTORE_HIDE_KEY)}catch{}});preference.append(check,document.createTextNode('1日非表示にします'));
+ const note=document.createElement('p');note.textContent=message||(choices.length?'復帰するルームを選んでください。':'現在対戦中のルームはありません。');
  const list=document.createElement('div');list.className='restore-room-choices';
  const status=document.createElement('p');status.setAttribute('role','status');
  const close=document.createElement('button');close.type='button';close.textContent='閉じる';close.addEventListener('click',()=>dialog.close());
@@ -301,27 +308,27 @@ function showRestoreDialog(rooms){
    finally{for(const b of list.querySelectorAll('button'))b.disabled=false}
   });list.append(button);
  }
- dialog.append(heading,note,list,status,close);document.body.append(dialog);
+ dialog.append(heading,preference,note,list,status,close);document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
-async function restoreRoom(offerChoice=false){
+async function restoreRoom(offerChoice=false,manual=false){
  const button=$('refreshMyRooms');button.disabled=true;
  try{
   const client=await onlineClient();
   const {data:{session},error:sessionError}=await client.auth.getSession();
   if(sessionError)throw new Error('認証情報を取得できませんでした。');
-  if(!session){$('myRoomsPanel').hidden=true;return;}
+  if(!session){$('myRoomsPanel').hidden=true;if(manual)showRestoreDialog([],true);return;}
   const {data:{user},error:userError}=await client.auth.getUser();
   if(userError||!user)throw new Error('認証情報を確認できませんでした。');
   const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
   if(error)throw new Error(await functionError(error));
   if(!data?.success||!Array.isArray(data.rooms))throw new Error('ルーム一覧の形式が正しくありません。');
   renderMyRooms(data.rooms);
-  if(!currentRoomId && offerChoice && document.body.dataset.page==='home') showRestoreDialog(data.rooms);
+  if(!currentRoomId && offerChoice && document.body.dataset.page==='home') showRestoreDialog(data.rooms,manual);
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
   else if(data.rooms.length===1)onlineMessage('参加中のルームが1件あります。一覧から復帰できます。');
   else onlineMessage('現在参加中のルームはありません。');
- }catch(e){onlineMessage('ルーム一覧取得エラー: '+(e instanceof Error?e.message:String(e)))}
+ }catch(e){const message='ルーム一覧取得エラー: '+(e instanceof Error?e.message:String(e));onlineMessage(message);if(manual)showRestoreDialog([],true,message)}
  finally{button.disabled=false}
 }
 function onlineMessage(message){$('roomMessage').textContent=message}
@@ -410,4 +417,5 @@ if(incomingRoom){
 
 // Restore only a room previously created/joined by the same signed-in user.
 // No API calls create or join a room during page loading.
+$('openPlayingRooms')?.addEventListener('click',e=>{e.preventDefault();void restoreRoom(true,true)});
 restoreRoom(true);
