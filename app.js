@@ -29,7 +29,7 @@ let startBusy=false;
 const startButton=$('startMatch');
 const startHint=$('startMatchHint');
 function updateStartButton(){
- const isCreator=selectedRoom?.player_number===1;
+ const isCreator=selectedRoom?.participant_role==='player'&&selectedRoom?.player_number===1&&selectedRoom?.room_status==='waiting';
  const area=$('startMatchArea');
  area.hidden=!currentRoomId||!isCreator;
  if(area.hidden)return;
@@ -159,8 +159,8 @@ function showMatch(room){
  }catch(e){wordMessage='送信エラー：'+e.message;}
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
- entry.append(label,input,feedback,confirm,message);if(room.participant_role==='spectator'||room.room_status==='finished'||room.participant_status==='eliminated'){label.hidden=true;input.hidden=true;feedback.hidden=true;confirm.hidden=true;entry.hidden=true;}
- matchPanel.append(back,heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]),entry);renderClock();
+ entry.append(label,input,feedback,confirm,message);const canEnter=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active';
+ matchPanel.append(back,heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));if(canEnter)matchPanel.append(entry);renderClock();
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
@@ -328,7 +328,7 @@ async function functionError(error){
 function showRoom(code){
  currentRoomCode=code;
  
- const url=new URL(window.location.href);url.searchParams.set('page','join');url.searchParams.set('room',code);
+ const url=new URL(window.location.href);url.searchParams.set('page','join');url.searchParams.delete('watch');url.searchParams.set('room',code);
  $('inviteUrl').value=url.toString();
  $('copyInvite').disabled=false;
  $('joinCode').value=code;
