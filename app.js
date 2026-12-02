@@ -235,7 +235,7 @@ function getSavedMaxPlayers(roomId){
 }
 function storeRoom(userId,room,role){
  try{sessionStorage.removeItem('shiritori-skip-auto-restore')}catch{}
- try{localStorage.setItem(ROOM_STORAGE_PREFIX+userId,JSON.stringify({room_code:room.room_code,participant_id:room.participant_id,role,player_number:room.player_number??1}));}catch{}
+ try{localStorage.setItem(ROOM_STORAGE_PREFIX+userId,JSON.stringify({room_code:room.room_code,participant_id:room.participant_id,role,player_number:room.player_number??null}));}catch{}
 }
 function clearRoomDisplay(){
  clearParticipants();currentRoomCode='';$('inviteUrl').value='';
@@ -272,7 +272,39 @@ function renderMyRooms(rooms){
   item.append(info,button);holder.append(item);
  }
 }
-async function restoreRoom(){
+function showRestoreDialog(rooms){
+ const choices=rooms.filter(r=>r.room_status==='playing'&&/^[0-9]{6}$/.test(r.room_code)&&typeof r.participant_id==='string');
+ if(!choices.length||document.getElementById('restoreRoomDialog'))return;
+ const dialog=document.createElement('dialog');dialog.id='restoreRoomDialog';dialog.className='restore-room-dialog';dialog.setAttribute('aria-labelledby','restoreRoomTitle');
+ const heading=document.createElement('h2');heading.id='restoreRoomTitle';heading.textContent='対戦中のルームがあります';
+ const note=document.createElement('p');note.textContent='復帰するルームを選んでください。';
+ const list=document.createElement('div');list.className='restore-room-choices';
+ const status=document.createElement('p');status.setAttribute('role','status');
+ const close=document.createElement('button');close.type='button';close.textContent='閉じる';close.addEventListener('click',()=>dialog.close());
+ for(const room of choices){
+  const button=document.createElement('button');button.type='button';button.textContent='ルーム '+room.room_code+' ｜ '+room.display_name+' ｜ '+(room.player_number==null?'観戦者':'プレイヤー'+room.player_number);
+  button.addEventListener('click',async()=>{
+   if(currentRoomId){dialog.close();return}
+   for(const b of list.querySelectorAll('button'))b.disabled=true;
+   try{
+    const client=await onlineClient();
+    const {data:{user},error:authError}=await client.auth.getUser();
+    if(authError||!user)throw new Error('認証情報を確認できませんでした。');
+    const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+    if(error)throw new Error(await functionError(error));
+    const active=data?.rooms?.find(r=>r.room_id===room.room_id&&r.participant_id===room.participant_id&&r.room_status==='playing');
+    if(!active)throw new Error('この対戦は終了したか、復帰できません。');
+    if(!dialog.open||currentRoomId)return;
+    storeRoom(user.id,active,active.player_number==null?'spectator':active.player_number===1?'creator':'participant');
+    dialog.close();selectOnlineRoom(active);
+   }catch(e){status.textContent='復帰エラー: '+(e instanceof Error?e.message:String(e));}
+   finally{for(const b of list.querySelectorAll('button'))b.disabled=false}
+  });list.append(button);
+ }
+ dialog.append(heading,note,list,status,close);document.body.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+}
+async function restoreRoom(offerChoice=false){
  const button=$('refreshMyRooms');button.disabled=true;
  try{
   const client=await onlineClient();
@@ -285,16 +317,7 @@ async function restoreRoom(){
   if(error)throw new Error(await functionError(error));
   if(!data?.success||!Array.isArray(data.rooms))throw new Error('ルーム一覧の形式が正しくありません。');
   renderMyRooms(data.rooms);
-  // The server is authoritative. Never display an unverified locally cached room.
-  let skipRestore=false;
-  try{skipRestore=sessionStorage.getItem('shiritori-skip-auto-restore')==='1'}catch{}
-  const saved=skipRestore?null:localStorage.getItem(ROOM_STORAGE_PREFIX+user.id);
-  if(saved){
-   let old;try{old=JSON.parse(saved)}catch{}
-   const matching=data.rooms.find(r=>r.room_code===old?.room_code&&r.participant_id===old?.participant_id);
-   if(matching){if(currentRoomId!==matching.room_id||currentRoomCode!==matching.room_code)selectOnlineRoom(matching);else{selectedRoom={...selectedRoom,...matching};updateStartButton();if(['playing','finished'].includes(matching.room_status))showMatch(selectedRoom)}}
-   else{localStorage.removeItem(ROOM_STORAGE_PREFIX+user.id);clearRoomDisplay()}
-  }
+  if(!currentRoomId && offerChoice) showRestoreDialog(data.rooms);
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
   else if(data.rooms.length===1)onlineMessage('参加中のルームが1件あります。一覧から復帰できます。');
   else onlineMessage('現在参加中のルームはありません。');
@@ -371,7 +394,7 @@ async function runOnline(action){
 $('createRoom').addEventListener('click',()=>runOnline('create'));
 $('joinRoom').addEventListener('click',()=>runOnline('join'));
 const watchButton=document.createElement('button');watchButton.type='button';watchButton.textContent='観戦する';$('joinRoomArea').append(watchButton);watchButton.addEventListener('click',()=>runOnline('watch'));const topWatch=document.querySelector('.title-watch');if(topWatch){topWatch.disabled=false;topWatch.removeAttribute('title');topWatch.replaceChildren(Object.assign(document.createElement('span'),{className:'menu-icon'}),document.createTextNode('観戦する'));topWatch.firstElementChild.setAttribute('aria-hidden','true');topWatch.addEventListener('click',()=>{location.href='?page=join&watch=1';});}
-$('refreshMyRooms').addEventListener('click',restoreRoom);
+$('refreshMyRooms').addEventListener('click',()=>restoreRoom(false));
 async function copyRoomText(value){
  try{await navigator.clipboard.writeText(value);onlineMessage('コピーしました。')}
  catch{onlineMessage('コピーできませんでした。文字列を選択して手動でコピーしてください。');$('inviteUrl').focus();$('inviteUrl').select()}
@@ -387,4 +410,4 @@ if(incomingRoom){
 
 // Restore only a room previously created/joined by the same signed-in user.
 // No API calls create or join a room during page loading.
-restoreRoom();
+restoreRoom(true);
