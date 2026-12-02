@@ -252,7 +252,7 @@ function renderMyRooms(rooms){
   const item=document.createElement('div');item.className='saved-room-item';
   const info=document.createElement('span');
   const status=room.room_status==='finished'?'終了':room.room_status==='playing'?'対戦中':'待機中';
-  info.textContent=`ルーム ${room.room_code}｜${room.display_name}｜プレイヤー${room.player_number??'—'}｜${status}`;
+  info.textContent=`ルーム ${room.room_code}｜${room.display_name}｜${room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number}｜${status}`;
   const button=document.createElement('button');button.type='button';button.textContent='このルームに復帰';
   button.addEventListener('click',async()=>{
    try{
@@ -264,9 +264,9 @@ function renderMyRooms(rooms){
     if(rpcError)throw new Error(await functionError(rpcError));
     const active=(data?.rooms||[]).find(r=>r.room_id===room.room_id&&r.participant_id===room.participant_id);
     if(!active)throw new Error('このルームは復帰対象ではありません。一覧を更新してください。');
-    storeRoom(user.id,active,active.player_number===1?'creator':'participant');
+    storeRoom(user.id,active,active.participant_role==='spectator'?'spectator':active.player_number===1?'creator':'participant');
     selectOnlineRoom(active);
-    onlineMessage(`ルーム ${active.room_code} を選択しました。プレイヤー${active.player_number}です。`);
+    onlineMessage(`ルーム ${active.room_code} を選択しました。${active.participant_role==='spectator'?'観戦者':'プレイヤー'+active.player_number}です。`);
    }catch(e){onlineMessage('復帰エラー: '+(e instanceof Error?e.message:String(e)))}
   });
   item.append(info,button);holder.append(item);
@@ -393,7 +393,12 @@ async function runOnline(action){
    storeRoom(user.id,result,action==='create'?'creator':action==='watch'?'spectator':'participant');
   }
   showRoom(result.room_code);saveName(name);
-  await restoreRoom();
+  const membership=await client.functions.invoke('shiritori-get-my-rooms',{body:{room_id:result.room_id}});
+  if(membership.error)throw new Error(await functionError(membership.error));
+  const joined=membership.data?.rooms?.find(r=>r.room_id===result.room_id&&r.participant_id===result.participant_id);
+  if(!joined)throw new Error('参加済みのルーム情報を取得できませんでした。一覧から復帰してください。');
+  selectOnlineRoom(joined);
+  renderMyRooms(membership.data.rooms);
   onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます。`:`ルーム ${result.room_code} に${action==='watch'?'観戦者として':'プレイヤー'+result.player_number+'として'}参加しました。`);
  }catch(e){onlineMessage('エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false}
