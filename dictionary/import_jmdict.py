@@ -136,12 +136,12 @@ def main():
         return
     print('BEGIN;')
     print('SET LOCAL standard_conforming_strings = on;')
-    print("DELETE FROM public.shiritori_dictionary WHERE source LIKE 'JMdict:%';")
+    print("DELETE FROM public.shiritori_dictionary_import WHERE source = " + quote(source) + ";")
     batch = []
 
     def flush():
         if batch:
-            print('INSERT INTO public.shiritori_dictionary(reading,headword,category,source) VALUES '
+            print('INSERT INTO public.shiritori_dictionary_import(reading,headword,category,source) VALUES '
                   + ','.join(batch) + ' ON CONFLICT DO NOTHING;')
             batch.clear()
 
@@ -150,6 +150,7 @@ def main():
         if len(batch) >= 500:
             flush()
     flush()
+    print('SELECT public.shiritori_refresh_dictionary(' + quote(source) + ', true);')
     print('COMMIT;')
 
 
