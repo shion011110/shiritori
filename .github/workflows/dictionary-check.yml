@@ -30,6 +30,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             for host in www.edrdg.org ftp.edrdg.org; do
               if curl --fail --location --connect-timeout 20 --max-time 120 "https://$host/pub/Nihongo/JMdict_e.gz" -o /tmp/JMdict_e.gz && gzip -t /tmp/JMdict_e.gz; then
+                printf '%s\n' "https://$host/pub/Nihongo/JMdict_e.gz" > /tmp/jmdict-source-url
                 exit 0
               fi
             done
@@ -46,7 +47,7 @@ jobs:
           test "$(wc -l < /tmp/jmdict.csv)" -gt 1
           head -n 1 /tmp/jmdict.csv | grep -Fx 'reading,headword,category,source'
           wc -c /tmp/jmdict.sql /tmp/jmdict.csv
-          printf "Source: JMdict / EDRDG\nLicense: CC BY-SA 4.0\nSource URL: https://www.edrdg.org/pub/Nihongo/JMdict_e.gz\nRetrieved UTC: %s\nRepository revision: %s\n" "$(date -u +%FT%TZ)" "$GITHUB_SHA" > /tmp/jmdict-provenance.txt
+          printf "Source: JMdict / EDRDG\nLicense: CC BY-SA 4.0\nSource URL: %s\nRetrieved UTC: %s\nRepository revision: %s\n" "$(cat /tmp/jmdict-source-url)" "$(date -u +%FT%TZ)" "$GITHUB_SHA" > /tmp/jmdict-provenance.txt
           sha256sum /tmp/JMdict_e.gz /tmp/jmdict.sql /tmp/jmdict.csv >> /tmp/jmdict-provenance.txt
       - uses: actions/upload-artifact@v4
         with:
