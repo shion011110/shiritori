@@ -250,3 +250,5 @@ body[data-page="home"]:not(.in-game) .title-screen{aspect-ratio:1787/864;height:
 
 /* The create-room page does not show the existing-room list. */
 body[data-page="create"] #myRoomsPanel{display:none!important}
+
+.restore-room-dialog{width:min(480px,90vw);max-height:85dvh;overflow:auto;box-sizing:border-box;border:3px solid #ffcf39;border-radius:20px;padding:24px;background:#fffbea;color:#382d31;box-shadow:0 12px 40px #0005}.restore-room-dialog::backdrop{background:#17263b88}.restore-room-dialog h2{margin:0 0 12px;font-size:21px}.restore-room-choices{display:grid;gap:10px;margin:16px 0}.restore-room-choices button{background:#237bdb;color:white;border:1px solid #1763ae;border-radius:12px;padding:14px;white-space:normal;overflow-wrap:anywhere}.restore-room-dialog>button{width:100%;padding:12px}
