@@ -235,3 +235,7 @@ body[data-page="home"]:not(.in-game) .title-screen{aspect-ratio:1787/864;height:
 .title-menu .title-action:hover:not(:disabled){filter:brightness(1.08)}
 .title-menu .title-action:active:not(:disabled){transform:translateY(3px)}
 @media(max-width:700px){.title-menu{left:9%;width:82%;top:40%;height:47%;padding:4% 5%;border-width:4px}.title-menu .title-action{font-size:clamp(12px,3.5vw,22px)}}
+
+/* Slightly more vertical breathing room between title buttons. */
+.title-menu{gap:9%}
+.title-menu .title-action{height:26%;flex-shrink:0}
