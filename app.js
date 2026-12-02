@@ -317,7 +317,7 @@ async function restoreRoom(offerChoice=false){
   if(error)throw new Error(await functionError(error));
   if(!data?.success||!Array.isArray(data.rooms))throw new Error('ルーム一覧の形式が正しくありません。');
   renderMyRooms(data.rooms);
-  if(!currentRoomId && offerChoice) showRestoreDialog(data.rooms);
+  if(!currentRoomId && offerChoice && document.body.dataset.page==='home') showRestoreDialog(data.rooms);
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
   else if(data.rooms.length===1)onlineMessage('参加中のルームが1件あります。一覧から復帰できます。');
   else onlineMessage('現在参加中のルームはありません。');
