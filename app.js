@@ -344,7 +344,8 @@ async function ensureAnonymousSession(client){
  if(data.session){
   const {data:userData,error:userError}=await client.auth.getUser();
   if(!userError&&userData.user)return;
-  await client.auth.signOut();
+  // Preserve the anonymous identity during temporary authentication failures.
+  throw new Error('認証情報を確認できませんでした。通信状態を確認して再試行してください。');
  }
  const {error:signInError}=await client.auth.signInAnonymously();
  if(signInError)throw new Error('匿名サインインに失敗しました: '+signInError.message);
