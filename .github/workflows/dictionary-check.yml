@@ -1,12 +1,20 @@
 name: Dictionary validation
 on:
   workflow_dispatch:
+    inputs:
+      apply_dictionary:
+        description: Apply dictionary to production (requires configured restricted credentials)
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 1,15 * *'
   push:
     paths:
       - 'dictionary/**'
       - '.github/workflows/dictionary-check.yml'
+concurrency:
+  group: shiritori-dictionary-update
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -46,12 +54,21 @@ jobs:
             /tmp/jmdict.csv
           retention-days: 30
       - name: Apply validated dictionary on scheduled or manual runs
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply_dictionary)
+        # Production remains disabled until the restricted database connection is verified.
         env:
+          DICTIONARY_APPLY_ENABLED: ${{ vars.DICTIONARY_APPLY_ENABLED }}
           DICTIONARY_DATABASE_URL: ${{ secrets.DICTIONARY_DATABASE_URL }}
         run: |
+          if [ "$DICTIONARY_APPLY_ENABLED" != "true" ]; then
+            echo "Production dictionary updates are disabled."
+            exit 0
+          fi
           if [ -z "$DICTIONARY_DATABASE_URL" ]; then
             echo '::warning::Database connection secret not configured; dictionary artifact retained without applying.'
             exit 0
           fi
-          PGSSLMODE=verify-full psql "$DICTIONARY_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f /tmp/jmdict.sql
+          sed -E "/^SELECT public\.shiritori_refresh_dictionary\(/s/, true\);$/, false);/" /tmp/jmdict.sql > /tmp/jmdict-apply.sql
+          test "$(grep -Ec '^SELECT public[.]shiritori_refresh_dictionary.*,[ ]false[)];
+ /tmp/jmdict-apply.sql)" -eq 1
+          PGSSLMODE=verify-full psql "$DICTIONARY_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f /tmp/jmdict-apply.sql
