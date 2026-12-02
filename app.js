@@ -370,7 +370,7 @@ async function runOnline(action){
 }
 $('createRoom').addEventListener('click',()=>runOnline('create'));
 $('joinRoom').addEventListener('click',()=>runOnline('join'));
-const watchButton=document.createElement('button');watchButton.type='button';watchButton.textContent='観戦する';$('joinRoomArea').append(watchButton);watchButton.addEventListener('click',()=>runOnline('watch'));const topWatch=document.querySelector('.title-watch');if(topWatch){topWatch.disabled=false;topWatch.removeAttribute('title');topWatch.textContent='◉ 観戦する';topWatch.addEventListener('click',()=>{location.href='?page=join&watch=1';});}
+const watchButton=document.createElement('button');watchButton.type='button';watchButton.textContent='観戦する';$('joinRoomArea').append(watchButton);watchButton.addEventListener('click',()=>runOnline('watch'));const topWatch=document.querySelector('.title-watch');if(topWatch){topWatch.disabled=false;topWatch.removeAttribute('title');topWatch.replaceChildren(Object.assign(document.createElement('span'),{className:'menu-icon'}),document.createTextNode('観戦する'));topWatch.firstElementChild.setAttribute('aria-hidden','true');topWatch.addEventListener('click',()=>{location.href='?page=join&watch=1';});}
 $('refreshMyRooms').addEventListener('click',restoreRoom);
 async function copyRoomText(value){
  try{await navigator.clipboard.writeText(value);onlineMessage('コピーしました。')}
