@@ -46,12 +46,15 @@ jobs:
           test "$(wc -l < /tmp/jmdict.csv)" -gt 1
           head -n 1 /tmp/jmdict.csv | grep -Fx 'reading,headword,category,source'
           wc -c /tmp/jmdict.sql /tmp/jmdict.csv
+          printf "Source: JMdict / EDRDG\nLicense: CC BY-SA 4.0\nSource URL: https://www.edrdg.org/pub/Nihongo/JMdict_e.gz\nRetrieved UTC: %s\nRepository revision: %s\n" "$(date -u +%FT%TZ)" "$GITHUB_SHA" > /tmp/jmdict-provenance.txt
+          sha256sum /tmp/JMdict_e.gz /tmp/jmdict.sql /tmp/jmdict.csv >> /tmp/jmdict-provenance.txt
       - uses: actions/upload-artifact@v4
         with:
           name: jmdict-sql
           path: |
             /tmp/jmdict.sql
             /tmp/jmdict.csv
+            /tmp/jmdict-provenance.txt
           retention-days: 30
       - name: Apply validated dictionary on scheduled or manual runs
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply_dictionary)
