@@ -69,6 +69,5 @@ jobs:
             exit 0
           fi
           sed -E "/^SELECT public\.shiritori_refresh_dictionary\(/s/, true\);$/, false);/" /tmp/jmdict.sql > /tmp/jmdict-apply.sql
-          test "$(grep -Ec '^SELECT public[.]shiritori_refresh_dictionary.*,[ ]false[)];
- /tmp/jmdict-apply.sql)" -eq 1
+          test "$(grep -Fc ', false);' /tmp/jmdict-apply.sql)" -eq 1
           PGSSLMODE=verify-full psql "$DICTIONARY_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f /tmp/jmdict-apply.sql
