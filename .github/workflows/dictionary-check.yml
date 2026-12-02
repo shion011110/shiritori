@@ -45,3 +45,13 @@ jobs:
             /tmp/jmdict.sql
             /tmp/jmdict.csv
           retention-days: 30
+      - name: Apply validated dictionary on scheduled or manual runs
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          DICTIONARY_DATABASE_URL: ${{ secrets.DICTIONARY_DATABASE_URL }}
+        run: |
+          if [ -z "$DICTIONARY_DATABASE_URL" ]; then
+            echo '::warning::Database connection secret not configured; dictionary artifact retained without applying.'
+            exit 0
+          fi
+          PGSSLMODE=verify-full psql "$DICTIONARY_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f /tmp/jmdict.sql
