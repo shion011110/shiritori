@@ -199,7 +199,7 @@ async function refreshParticipants(){
  participantRequestBusy=true;const serial=participantRequestSerial;
  try{
   const client=await onlineClient();
-  const membership=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+  const membership=await client.functions.invoke('shiritori-get-my-rooms',{body:{room_id:roomId}});
   if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
   if(membership.error)throw new Error(await functionError(membership.error));
   if(!membership.data?.success||!Array.isArray(membership.data.rooms))throw new Error('ルーム情報を確認できませんでした。');
@@ -260,7 +260,7 @@ function renderMyRooms(rooms){
     const {data:{user},error}=await client.auth.getUser();
     if(error||!user)throw new Error('認証情報を確認できませんでした。');
     // Verify the selected membership still exists before restoring it.
-    const {data,error:rpcError}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+    const {data,error:rpcError}=await client.functions.invoke('shiritori-get-my-rooms',{body:{room_id:room.room_id}});
     if(rpcError)throw new Error(await functionError(rpcError));
     const active=(data?.rooms||[]).find(r=>r.room_id===room.room_id&&r.participant_id===room.participant_id);
     if(!active)throw new Error('このルームは復帰対象ではありません。一覧を更新してください。');
@@ -297,7 +297,7 @@ function showRestoreDialog(rooms,manual=false,message=''){
     const client=await onlineClient();
     const {data:{user},error:authError}=await client.auth.getUser();
     if(authError||!user)throw new Error('認証情報を確認できませんでした。');
-    const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+    const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{room_id:room.room_id}});
     if(error)throw new Error(await functionError(error));
     const active=data?.rooms?.find(r=>r.room_id===room.room_id&&r.participant_id===room.participant_id&&r.room_status==='playing');
     if(!active)throw new Error('この対戦は終了したか、復帰できません。');
