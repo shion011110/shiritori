@@ -141,7 +141,7 @@ function showMatch(room){
  input.style.cssText='display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;';
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  const confirm=document.createElement('button');confirm.className='match-confirm';confirm.type='button';confirm.textContent='確定';confirm.disabled=true;
- function preview(){wordDraft=input.value;confirm.disabled=submitBusy||!mine||!room.initial_kana||!Number.isInteger(room.turn_number)||!/^[ぁ-ゖ][ぁ-ゖー]{0,89}$/.test(wordDraft);const chars=Array.from(wordDraft);feedback.textContent=chars.length+'文字'+(wordDraft&&!/^[ぁ-ゖー]+$/.test(wordDraft)?' ｜ ひらがなで入力してください':'');}
+ function preview(){wordDraft=input.value;confirm.disabled=submitBusy||!mine||!room.initial_kana||!Number.isInteger(room.turn_number)||!/^[ぁ-ゖ][ぁ-ゖー]{1,89}$/.test(wordDraft);const chars=Array.from(wordDraft);feedback.textContent=chars.length+'文字'+(chars.length<2?' ｜ 2文字以上入力してください':'')+(wordDraft&&!/^[ぁ-ゖー]+$/.test(wordDraft)?' ｜ ひらがなで入力してください':'');}
  input.addEventListener('input',preview);preview();
  const message=document.createElement('p');message.setAttribute('role','status');message.textContent=wordMessage;
  confirm.addEventListener('click',async()=>{
