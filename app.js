@@ -31,6 +31,8 @@ const startHint=$('startMatchHint');
 function updateStartButton(){
  const isCreator=selectedRoom?.participant_role==='player'&&selectedRoom?.player_number===1&&selectedRoom?.room_status==='waiting';
  const area=$('startMatchArea');
+ const oldDelete=$('waitingRoomDelete');if(oldDelete)oldDelete.remove();
+ if(currentRoomId&&ownsRoom(selectedRoom)&&selectedRoom.room_status==='waiting'){const b=roomDeleteButton(selectedRoom);b.id='waitingRoomDelete';document.querySelector('#setup .page-nav').append(b)}
  area.hidden=!currentRoomId||!isCreator;
  if(area.hidden)return;
  const maxPlayers=Number(selectedRoom?.max_players);
@@ -160,7 +162,7 @@ function showMatch(room){
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
  entry.append(label,input,feedback,confirm,message);const canEnter=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active';
- matchPanel.append(back,heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));if(canEnter)matchPanel.append(entry);renderClock();
+ matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));if(canEnter)matchPanel.append(entry);renderClock();
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
@@ -204,7 +206,7 @@ async function refreshParticipants(){
   if(membership.error)throw new Error(await functionError(membership.error));
   if(!membership.data?.success||!Array.isArray(membership.data.rooms))throw new Error('ルーム情報を確認できませんでした。');
   const verified=membership.data.rooms.find(r=>r.room_id===roomId&&r.participant_id===selectedRoom?.participant_id);
-  if(!verified){clearRoomDisplay();onlineMessage('ルームへの参加状態を確認できませんでした。');return;}
+  if(!verified){returnFromRemovedRoom('ルームが終了・削除されたか、参加期限が切れました。TOPへ戻ります。');return;}
   const {data,error}=await client.functions.invoke('shiritori-get-room-participants',{body:{room_id:roomId}});
   if(serial!==participantRequestSerial||roomId!==currentRoomId)return;
   if(error)throw new Error(await functionError(error));
@@ -277,6 +279,17 @@ let restoreHiddenUntil=0;
 function restoreIsHidden(){
  try{restoreHiddenUntil=Number(localStorage.getItem(RESTORE_HIDE_KEY))||0}catch{}
  return restoreHiddenUntil>Date.now();
+}
+let roomDeleteBusy=false;
+function returnFromRemovedRoom(message){
+ clearRoomDisplay();
+ window.alert(message);
+ const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
+}
+function roomDeleteButton(room){
+ const b=document.createElement('button');b.type='button';b.textContent='ルームを削除';b.className='home-link';b.style.cssText='color:#b42318;border:1px solid #b42318;background:transparent;margin-left:8px';b.disabled=roomDeleteBusy;
+ b.addEventListener('click',async()=>{if(roomDeleteBusy||currentRoomId!==room.room_id)return;roomDeleteBusy=true;b.disabled=true;try{if(await deleteOwnedRooms([room]))returnFromRemovedRoom('ルームを削除しました。')}catch(e){window.alert('削除エラー: '+e.message)}finally{roomDeleteBusy=false;b.disabled=false}});
+ return b;
 }
 function ownsRoom(room){return room?.player_number===1&&room.participant_role!=='spectator'}
 async function deleteOwnedRooms(rooms){
