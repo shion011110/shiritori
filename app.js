@@ -278,6 +278,16 @@ function restoreIsHidden(){
  try{restoreHiddenUntil=Number(localStorage.getItem(RESTORE_HIDE_KEY))||0}catch{}
  return restoreHiddenUntil>Date.now();
 }
+function ownsRoom(room){return room?.player_number===1&&room.participant_role!=='spectator'}
+async function deleteOwnedRooms(rooms){
+ if(!rooms.length||rooms.some(r=>!ownsRoom(r)))return false;
+ if(!window.confirm(rooms.length+'件のルームを削除しますか？\n'+rooms.map(r=>'ルーム '+r.room_code).join('\n')+'\n参加者・観戦者を含む対戦データが削除されます。取り消せません。'))return false;
+ const client=await onlineClient();
+ const {data,error}=await client.functions.invoke('shiritori-delete-rooms',{body:{room_ids:rooms.map(r=>r.room_id)}});
+ if(error)throw new Error(await functionError(error));
+ if(!data?.success||data.deleted_count!==rooms.length)throw new Error('削除結果を確認できませんでした。');
+ return true;
+}
 function showRestoreDialog(rooms,manual=false,message=''){
  const choices=rooms.filter(r=>r.room_status==='playing'&&/^[0-9]{6}$/.test(r.room_code)&&typeof r.participant_id==='string');
  if((!manual&&(!choices.length||restoreIsHidden()))||document.getElementById('restoreRoomDialog'))return;
@@ -288,7 +298,21 @@ function showRestoreDialog(rooms,manual=false,message=''){
  const list=document.createElement('div');list.className='restore-room-choices';
  const status=document.createElement('p');status.setAttribute('role','status');
  const close=document.createElement('button');close.type='button';close.textContent='閉じる';close.addEventListener('click',()=>dialog.close());
+ const owners=choices.filter(ownsRoom),selected=new Set(),checks=[];
+ let busy=false;
+ const bulk=document.createElement('button');bulk.type='button';bulk.textContent='一括削除';
+ const all=document.createElement('label');all.hidden=true;
+ const allCheck=document.createElement('input');allCheck.type='checkbox';all.append(allCheck,document.createTextNode('すべて選択'));
+ const remove=document.createElement('button');remove.type='button';remove.hidden=true;remove.disabled=true;
+ const sync=()=>{remove.textContent='選択したルームを削除（'+selected.size+'件）';remove.disabled=busy||!selected.size;allCheck.checked=owners.length>0&&selected.size===owners.length;allCheck.indeterminate=selected.size>0&&selected.size<owners.length};
+ const perform=async targets=>{if(busy)return;busy=true;const controls=[...dialog.querySelectorAll('button,input')];const prior=controls.map(b=>b.disabled);controls.forEach(b=>b.disabled=true);try{if(await deleteOwnedRooms(targets)){dialog.close();await restoreRoom(true,true)}}catch(e){status.textContent='削除エラー: '+e.message}finally{busy=false;controls.forEach((b,i)=>b.disabled=prior[i]);sync()}};
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ bulk.addEventListener('click',()=>{const opening=all.hidden;all.hidden=!opening;remove.hidden=!opening;bulk.textContent=opening?'選択を解除':'一括削除';selected.clear();checks.forEach(c=>{c.hidden=!opening;c.checked=false});sync()});
+ allCheck.addEventListener('change',()=>{selected.clear();checks.forEach(c=>{c.checked=allCheck.checked;if(c.checked)selected.add(c.value)});sync()});
+ remove.addEventListener('click',()=>void perform(owners.filter(r=>selected.has(r.room_id))));
  for(const room of choices){
+  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px';
+  if(ownsRoom(room)){const c=document.createElement('input');c.type='checkbox';c.hidden=true;c.value=room.room_id;c.setAttribute('aria-label','ルーム '+room.room_code+' を選択');checks.push(c);c.addEventListener('change',()=>{if(c.checked)selected.add(c.value);else selected.delete(c.value);sync()});row.append(c)}
   const button=document.createElement('button');button.type='button';button.textContent='ルーム '+room.room_code+' ｜ '+room.display_name+' ｜ '+(room.player_number==null?'観戦者':'プレイヤー'+room.player_number);
   button.addEventListener('click',async()=>{
    if(currentRoomId){dialog.close();return}
@@ -306,9 +330,10 @@ function showRestoreDialog(rooms,manual=false,message=''){
     dialog.close();selectOnlineRoom(active);
    }catch(e){status.textContent='復帰エラー: '+(e instanceof Error?e.message:String(e));}
    finally{for(const b of list.querySelectorAll('button'))b.disabled=false}
-  });list.append(button);
+  });button.style.flex='1';row.append(button);
+  if(ownsRoom(room)){const del=document.createElement('button');del.type='button';del.textContent='🗑';del.setAttribute('aria-label','ルーム '+room.room_code+' を削除');del.style.cssText='flex:0 0 auto;width:auto;color:#b42318';del.addEventListener('click',()=>void perform([room]));row.append(del)}list.append(row);
  }
- dialog.append(heading,preference,note,list,status,close);document.body.append(dialog);
+ dialog.append(heading,preference,note,all,list,status);if(owners.length)dialog.append(bulk,remove);dialog.append(close);document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 async function restoreRoom(offerChoice=false,manual=false){
