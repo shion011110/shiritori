@@ -272,10 +272,8 @@ body[data-page="create"] #myRoomsPanel{display:none!important}
 .restore-room-dialog > label:not(.restore-hide-preference) {
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid #d6dce5;
-  border-radius: 10px;
-  background: #fff;
+  justify-content: flex-start;
+  padding: 8px 0;
 }
 
 .restore-room-dialog input[type="checkbox"] {
