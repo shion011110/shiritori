@@ -328,7 +328,7 @@ function showRestoreDialog(rooms,manual=false,message=''){
  const allCheck=document.createElement('input');allCheck.type='checkbox';all.append(allCheck,document.createTextNode('すべて選択'));
  const remove=document.createElement('button');remove.type='button';remove.hidden=true;remove.disabled=true;
  const sync=()=>{remove.textContent='選択したルームを削除（'+selected.size+'件）';remove.disabled=busy||!selected.size;allCheck.checked=owners.length>0&&selected.size===owners.length;allCheck.indeterminate=selected.size>0&&selected.size<owners.length};
- const perform=async targets=>{if(busy)return;busy=true;const controls=[...dialog.querySelectorAll('button,input')];const prior=controls.map(b=>b.disabled);controls.forEach(b=>b.disabled=true);try{if(await deleteOwnedRooms(targets)){dialog.close();await restoreRoom(true,true)}}catch(e){status.textContent='削除エラー: '+e.message}finally{busy=false;controls.forEach((b,i)=>b.disabled=prior[i]);sync()}};
+ const perform=async targets=>{if(busy)return;busy=true;const controls=[...dialog.querySelectorAll('button,input')];const prior=controls.map(b=>b.disabled);controls.forEach(b=>b.disabled=true);try{if(await deleteOwnedRooms(targets)){dialog.close();dialog.remove();await restoreRoom(true,true)}}catch(e){status.textContent='削除エラー: '+e.message}finally{busy=false;controls.forEach((b,i)=>b.disabled=prior[i]);sync()}};
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
  bulk.addEventListener('click',()=>{const opening=all.hidden;all.hidden=!opening;all.style.display=opening?'inline-flex':'none';remove.hidden=!opening;bulk.textContent=opening?'選択を解除':'一括削除';selected.clear();checks.forEach(c=>{c.hidden=!opening;c.checked=false});sync()});
  allCheck.addEventListener('change',()=>{selected.clear();checks.forEach(c=>{c.checked=allCheck.checked;if(c.checked)selected.add(c.value)});sync()});
@@ -340,9 +340,11 @@ function showRestoreDialog(rooms,manual=false,message=''){
   button.addEventListener('click',async()=>{
    if(currentRoomId){dialog.close();return}
    for(const b of list.querySelectorAll('button'))b.disabled=true;
+   status.textContent='ルームに復帰しています…';
    try{
     const client=await onlineClient();
-    const {data:{user},error:authError}=await client.auth.getUser();
+    const {data:{session},error:authError}=await client.auth.getSession();
+    const user=session?.user;
     if(authError||!user)throw new Error('認証情報を確認できませんでした。');
     const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{room_id:room.room_id}});
     if(error)throw new Error(await functionError(error));
@@ -360,23 +362,48 @@ function showRestoreDialog(rooms,manual=false,message=''){
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 async function restoreRoom(offerChoice=false,manual=false){
+ let loadingDialog;
+ if(manual){
+  if(document.getElementById('restoreRoomDialog'))return;
+  loadingDialog=document.createElement('dialog');
+  loadingDialog.id='restoreRoomDialog';
+  loadingDialog.className='restore-room-dialog';
+  loadingDialog.setAttribute('aria-label','対戦中のルーム一覧');
+  const message=document.createElement('p');
+  message.setAttribute('role','status');
+  message.textContent='対戦中のルームを取得しています…';
+  const close=document.createElement('button');
+  close.type='button';
+  close.textContent='閉じる';
+  close.addEventListener('click',()=>loadingDialog.close());
+  loadingDialog.addEventListener('close',()=>loadingDialog.remove(),{once:true});
+  loadingDialog.append(message,close);
+  document.body.append(loadingDialog);
+  loadingDialog.showModal();
+ }
+ const showRooms=(rooms,message)=>{
+  if(loadingDialog){
+   if(!loadingDialog.open)return;
+   loadingDialog.close();
+   loadingDialog.remove();
+  }
+  showRestoreDialog(rooms,manual,message);
+ };
  const button=$('refreshMyRooms');button.disabled=true;
  try{
   const client=await onlineClient();
   const {data:{session},error:sessionError}=await client.auth.getSession();
   if(sessionError)throw new Error('認証情報を取得できませんでした。');
-  if(!session){$('myRoomsPanel').hidden=true;if(manual)showRestoreDialog([],true);return;}
-  const {data:{user},error:userError}=await client.auth.getUser();
-  if(userError||!user)throw new Error('認証情報を確認できませんでした。');
+  if(!session){$('myRoomsPanel').hidden=true;if(manual)showRooms([]);return;}
   const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
   if(error)throw new Error(await functionError(error));
   if(!data?.success||!Array.isArray(data.rooms))throw new Error('ルーム一覧の形式が正しくありません。');
   renderMyRooms(data.rooms);
-  if(!currentRoomId && offerChoice && document.body.dataset.page==='home') showRestoreDialog(data.rooms,manual);
+  if(!currentRoomId && offerChoice && document.body.dataset.page==='home') showRooms(data.rooms);
   if(data.rooms.length>1)onlineMessage(`参加中のルームが${data.rooms.length}件あります。一覧から復帰先を選んでください。`);
   else if(data.rooms.length===1)onlineMessage('参加中のルームが1件あります。一覧から復帰できます。');
   else onlineMessage('現在参加中のルームはありません。');
- }catch(e){const message='ルーム一覧取得エラー: '+(e instanceof Error?e.message:String(e));onlineMessage(message);if(manual)showRestoreDialog([],true,message)}
+ }catch(e){const message='ルーム一覧取得エラー: '+(e instanceof Error?e.message:String(e));onlineMessage(message);if(manual)showRooms([],message)}
  finally{button.disabled=false}
 }
 function onlineMessage(message){$('roomMessage').textContent=message}
