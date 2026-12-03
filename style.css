@@ -263,3 +263,38 @@ body[data-page="create"] #myRoomsPanel{display:none!important}
 /* Gold, rounded scrollbar matching the reconnect dialog. */
 .restore-room-dialog{scrollbar-width:thin;scrollbar-color:#d99a28 #fff0bd;scrollbar-gutter:stable}
 @supports selector(::-webkit-scrollbar){.restore-room-dialog{scrollbar-width:auto;scrollbar-color:auto}.restore-room-dialog::-webkit-scrollbar{width:12px}.restore-room-dialog::-webkit-scrollbar-track{background:#fff0bd;border-radius:12px;margin-block:12px}.restore-room-dialog::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#ffe58a,#e9ad36);border:3px solid #fff0bd;border-radius:12px}.restore-room-dialog::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,#ffd65b,#cf861b)}}
+
+/* Room selection controls in the reconnect dialog. */
+.restore-room-dialog [hidden] {
+  display: none !important;
+}
+
+.restore-room-dialog > label:not(.restore-hide-preference) {
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #d6dce5;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.restore-room-dialog input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: #237bdb;
+}
+
+.restore-room-choices > div > button:first-of-type {
+  min-width: 0;
+}
+
+.restore-room-dialog:has(> label:not(.restore-hide-preference):not([hidden])) .restore-room-choices > div:has(> input) > button:last-child {
+  display: none;
+}
+
+.restore-room-dialog > button + button:not([hidden]) {
+  margin-top: 8px;
+}
