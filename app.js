@@ -366,12 +366,12 @@ function showRoom(code){
 }
 async function runOnline(action){
  if(onlineBusy)return;
- onlineBusy=true;$('createRoom').disabled=true;$('joinRoom').disabled=true;
+ onlineBusy=true;$('createRoom').disabled=true;$('joinRoom').disabled=true;watchButton.disabled=true;
  onlineMessage('認証・通信中です…');
  try{
   const client=await onlineClient();await ensureAnonymousSession(client);
   const name=$('playerNames').querySelector('input')?.value.trim()||'';
-  if(!validName(name))throw new Error('プレイヤー1の名前を1〜12文字のひらがな・カタカナ・英数字で入力してください。');
+  if(!validName(name))throw new Error((action==='watch'?'観戦者':action==='create'?'プレイヤー1':'参加者')+'の名前を1〜12文字のひらがな・カタカナ・英数字で入力してください。');
   let functionName,body;
   if(action==='create'){
    functionName='shiritori-create-room';body={max_players:Number($('players').value),display_name:name,goal_length:Number($('goal').value),bomb_count:Number($('bombs').value),first_player:$('first').value,duplicate_penalty:$('duplicate').value,bomb_visibility:$('bombVisibility')?.value??'visible',turn_limit_seconds:Number($('turnLimit')?.value??60),main_time_seconds:Number($('mainTime')?.value??300),byoyomi_seconds:Number($('byoyomi')?.value??30),allow_proper_nouns:$('properNouns')?.value==='true'};
@@ -402,7 +402,7 @@ async function runOnline(action){
   renderMyRooms(membership.data.rooms);
   onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます。`:`ルーム ${result.room_code} に${action==='watch'?'観戦者として':'プレイヤー'+result.player_number+'として'}参加しました。`);
  }catch(e){onlineMessage('エラー: '+(e instanceof Error?e.message:String(e)))}
- finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false}
+ finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false;watchButton.disabled=false}
 }
 $('createRoom').addEventListener('click',()=>runOnline('create'));
 $('joinRoom').addEventListener('click',()=>runOnline('join'));
