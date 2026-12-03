@@ -111,7 +111,17 @@ function showMatch(room){
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
- if(room.last_turn_reason==='BOMB')note.textContent='爆弾が爆発しました！';
+ const resultReasons={
+  BOMB:'爆弾に到達しました。',
+  TIMEOUT:'時間切れです。',
+  DISCONNECT:'切断後、制限時間内に復帰できませんでした。',
+  FORBIDDEN_END:'禁止されている文字で単語を終えました。',
+  DUPLICATE:'使用済みの単語を入力しました。',
+  GOAL:'ゴールに到達しました。'
+ };
+ const resultReason=resultReasons[room.last_turn_reason];
+ if(room.room_status==='finished')note.textContent='終了理由：'+(resultReason||'不明');
+ else if(room.last_turn_reason==='BOMB')note.textContent='爆弾が爆発しました！';
  else note.textContent=hasLength?'確定した文字は全プレイヤーに共有されます。':'盤面プレビュー（18マス固定・ゲーム設定の共有は準備中）。';
  const settings=document.createElement('p');settings.className='match-settings';
  if(hasLength)settings.textContent='ゴール：'+length+'文字 ｜ 爆弾：'+room.bomb_count+'個 ｜ 爆弾の位置：'+(room.bomb_visibility==='hidden'?'非表示':'表示')+' ｜ 先攻：'+(room.first_player==='random'?'ランダム':'プレイヤー'+(Number(room.first_player)+1))+' ｜ 重複：'+(room.duplicate_penalty==='eliminate'?'即敗退':'再入力');
