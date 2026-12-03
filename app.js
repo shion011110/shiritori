@@ -15,7 +15,6 @@ function updateNameFields(){
  input.type='text';input.maxLength=12;input.autocomplete='off';
  input.dataset.playerName='0';input.placeholder='プレイヤー名';
  input.value=existing??savedName();
- input.addEventListener('input',()=>{$('nameError').textContent=''});
  label.append(input);holder.append(label);
 }
 updateNameFields();
