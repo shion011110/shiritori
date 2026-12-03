@@ -324,13 +324,13 @@ function showRestoreDialog(rooms,manual=false,message=''){
  const owners=choices.filter(ownsRoom),selected=new Set(),checks=[];
  let busy=false;
  const bulk=document.createElement('button');bulk.type='button';bulk.textContent='一括削除';
- const all=document.createElement('label');all.hidden=true;
+ const all=document.createElement('label');all.hidden=true;all.style.display='none';
  const allCheck=document.createElement('input');allCheck.type='checkbox';all.append(allCheck,document.createTextNode('すべて選択'));
  const remove=document.createElement('button');remove.type='button';remove.hidden=true;remove.disabled=true;
  const sync=()=>{remove.textContent='選択したルームを削除（'+selected.size+'件）';remove.disabled=busy||!selected.size;allCheck.checked=owners.length>0&&selected.size===owners.length;allCheck.indeterminate=selected.size>0&&selected.size<owners.length};
  const perform=async targets=>{if(busy)return;busy=true;const controls=[...dialog.querySelectorAll('button,input')];const prior=controls.map(b=>b.disabled);controls.forEach(b=>b.disabled=true);try{if(await deleteOwnedRooms(targets)){dialog.close();await restoreRoom(true,true)}}catch(e){status.textContent='削除エラー: '+e.message}finally{busy=false;controls.forEach((b,i)=>b.disabled=prior[i]);sync()}};
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
- bulk.addEventListener('click',()=>{const opening=all.hidden;all.hidden=!opening;remove.hidden=!opening;bulk.textContent=opening?'選択を解除':'一括削除';selected.clear();checks.forEach(c=>{c.hidden=!opening;c.checked=false});sync()});
+ bulk.addEventListener('click',()=>{const opening=all.hidden;all.hidden=!opening;all.style.display=opening?'inline-flex':'none';remove.hidden=!opening;bulk.textContent=opening?'選択を解除':'一括削除';selected.clear();checks.forEach(c=>{c.hidden=!opening;c.checked=false});sync()});
  allCheck.addEventListener('change',()=>{selected.clear();checks.forEach(c=>{c.checked=allCheck.checked;if(c.checked)selected.add(c.value)});sync()});
  remove.addEventListener('click',()=>void perform(owners.filter(r=>selected.has(r.room_id))));
  for(const room of choices){
