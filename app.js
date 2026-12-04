@@ -153,6 +153,7 @@ function showMatch(room){
  const focused=matchPanel.querySelector('input[data-word-draft]');
  // Do not interrupt typing or Japanese IME composition during polling.
  if(focused&&document.activeElement===focused&&wordDraftKey===room.room_id+':'+room.current_player_number+':'+room.turn_number&&!room.paused_at&&room.room_status==='playing'&&room.participant_status==='active'&&Number(room.current_player_number)===Number(room.player_number))return;
+ const requestForm=matchPanel.querySelector('form[data-request-room]');
  matchPanel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='しりとり対戦';
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ '+(room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number)+'：'+room.display_name;
@@ -248,8 +249,42 @@ function showMatch(room){
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
  entry.append(label,input,feedback,confirm,message);const canEnter=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active';
- matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,...(room.room_status==='playing'?[]:[list]),settings,turnStatus,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);renderClock();
+ matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,...(room.room_status==='playing'?[]:[list]),settings,turnStatus,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);
+ if(room.participant_role==='player')matchPanel.append(requestForm?.dataset.requestRoom===room.room_id?requestForm:wordRequestForm(room.room_id));
+ renderClock();
  if(enteringMatch&&room.room_status==='playing')window.scrollTo({top:0,behavior:'instant'});
+}
+function wordRequestForm(roomId){
+ const form=document.createElement('form');
+ form.style.cssText='display:grid;gap:8px;margin-top:24px;';
+ const label=document.createElement('label');
+ label.textContent='単語の登録申請（1行に1語、最大10語）';
+ const words=document.createElement('textarea');
+ words.rows=4;words.maxLength=910;
+ label.append(words);
+ const note=document.createElement('p');
+ note.textContent='申請した単語はすぐには反映されません。管理者が確認・承認した後、対戦で使えるようになります。';
+ const button=document.createElement('button');
+ button.textContent='管理者に送信';
+ const status=document.createElement('p');
+ status.setAttribute('role','status');
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(button.disabled)return;
+  const list=words.value.split(/\r?\n/).map(word=>word.trim()).filter(Boolean);
+  button.disabled=true;
+  try{
+   const client=await onlineClient();
+   const {data,error}=await client.rpc('shiritori_request_words',{p_room:roomId,p_words:list});
+   if(error)throw error;
+   words.value='';
+   status.textContent=data?data+'語を受け付けました。':'新しく受け付けた単語はありません。';
+  }catch(error){status.textContent=error.message||'送信できませんでした。';}
+  finally{button.disabled=false;}
+ });
+ form.dataset.requestRoom=roomId;
+ form.append(label,note,button,status);
+ return form;
 }
 function hideMatch(){
  matchPortraits.clear();
