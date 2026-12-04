@@ -141,6 +141,13 @@ function showMatch(room){
   const url=new URL(location.href);url.search='';url.hash='';location.assign(url.href);
  });
  const clock=document.createElement('p');clock.dataset.matchClock='1';clock.style.cssText='font-weight:bold;text-align:center;font-variant-numeric:tabular-nums;';
+ const turnStatus=document.createElement('div');
+ if(room.room_status==='playing'){
+  turnStatus.style.cssText='position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;display:grid;gap:6px;padding:6px 0;background:#fffbea;';
+  turn.style.margin='0';
+  clock.style.margin='0';
+ }
+ turnStatus.append(turn,clock);
  const kana=document.createElement('p');kana.className='match-kana';
  kana.textContent=room.initial_kana?'開始文字：'+(room.required_kana||room.initial_kana):'最初の文字を取得中です';
  kana.style.cssText='text-align:center;font-weight:bold;font-size:1.3rem;';
@@ -154,6 +161,11 @@ function showMatch(room){
  const confirm=document.createElement('button');confirm.className='match-confirm';confirm.type='button';confirm.textContent='確定';confirm.disabled=true;
  function preview(){wordDraft=input.value;confirm.disabled=submitBusy||!mine||!room.initial_kana||!Number.isInteger(room.turn_number)||!/^[ぁ-ゖ][ぁ-ゖー]{1,89}$/.test(wordDraft);const chars=Array.from(wordDraft);feedback.textContent=chars.length+'文字'+(chars.length<2?' ｜ 2文字以上入力してください':'')+(wordDraft&&!/^[ぁ-ゖー]+$/.test(wordDraft)?' ｜ ひらがなで入力してください':'');}
  input.addEventListener('input',preview);preview();
+ input.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
+  event.preventDefault();
+  if(!event.repeat&&!confirm.disabled)confirm.click();
+ });
  const message=document.createElement('p');message.setAttribute('role','status');message.textContent=wordMessage;
  confirm.addEventListener('click',async()=>{
  if(submitBusy||confirm.disabled||currentRoomId!==room.room_id)return;
@@ -171,7 +183,7 @@ function showMatch(room){
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
  entry.append(label,input,feedback,confirm,message);const canEnter=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active';
- matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);renderClock();
+ matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,list,settings,turnStatus,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);renderClock();
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
