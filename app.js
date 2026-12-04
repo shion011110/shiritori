@@ -5,6 +5,7 @@ const NAME_STORAGE_KEY='shiritori-last-player-name';
 function savedName(){try{return localStorage.getItem(NAME_STORAGE_KEY)||''}catch{return ''}}
 function saveName(name){try{localStorage.setItem(NAME_STORAGE_KEY,name)}catch{}}
 function validName(name){return [...name].length>=1&&[...name].length<=12&&/^[ぁ-ゖァ-ヺA-Za-z0-9]+$/u.test(name)}
+const MASCOTS={cat:'ネコ',dog:'イヌ',rabbit:'ウサギ'};
 function updateNameFields(){
  const holder=$('playerNames');
  const existing=holder.querySelector('input')?.value;
@@ -16,6 +17,14 @@ function updateNameFields(){
  input.dataset.playerName='0';input.placeholder='プレイヤー名';
  input.value=existing??savedName();
  label.append(input);holder.append(label);
+ const mascotLabel=document.createElement('label');
+ mascotLabel.textContent='キャラ';
+ const select=document.createElement('select');
+ select.id='playerMascot';
+ select.add(new Option('キャラを選択',''));
+ for(const [value,name] of Object.entries(MASCOTS))select.add(new Option(name,value));
+ if(new URLSearchParams(location.search).get('watch')==='1')mascotLabel.hidden=true;
+ mascotLabel.append(select);holder.append(mascotLabel);
 }
 updateNameFields();
 // Online room management only. Local gameplay removed.
@@ -106,7 +115,13 @@ function showMatch(room){
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ '+(room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number)+'：'+room.display_name;
  const note=document.createElement('p');note.textContent='対戦開始！';
  const list=document.createElement('ul');list.className='match-players';
- for(const p of latestParticipants){const li=document.createElement('li');li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='eliminated'?'（敗退）':p.participant_status==='disconnected'?'（切断中）':'');list.append(li)}
+ for(const p of latestParticipants){const li=document.createElement('li');li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='eliminated'?'（敗退）':p.participant_status==='disconnected'?'（切断中）':'');if(Object.hasOwn(MASCOTS,p.mascot)){
+  const image=document.createElement('img');
+  image.className='match-mascot';
+  image.src='mascots/'+p.mascot+'.webp';
+  image.alt=MASCOTS[p.mascot];
+  li.prepend(image);
+ }list.append(li)}
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
@@ -470,6 +485,11 @@ async function runOnline(action){
    if(!/^[0-9]{6}$/.test(code))throw new Error('参加するルームコードは6桁の数字で入力してください。');
    functionName=action==='watch'?'shiritori-join-spectator':'shiritori-join-room';body={room_code:code,display_name:name};
   }
+  if(action!=='watch'){
+   const mascot=$('playerMascot').value;
+   if(!Object.hasOwn(MASCOTS,mascot))throw new Error('キャラを選択してください。');
+   body.mascot=mascot;
+  }
   const {data,error}=await client.functions.invoke(functionName,{body});
   if(error)throw new Error(await functionError(error));
   const result=action==='create'?data?.room:data?.participant;
@@ -490,7 +510,7 @@ async function runOnline(action){
   renderMyRooms(membership.data.rooms);
   onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます。`:`ルーム ${result.room_code} に${action==='watch'?'観戦者として':'プレイヤー'+result.player_number+'として'}参加しました。`);
  }catch(e){onlineMessage('エラー: '+(e instanceof Error?e.message:String(e)))}
- finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false;watchButton.disabled=false}
+ finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false;watchButton.disabled=false;if(action==='join'&&!currentRoomId)void updateTakenMascots();}
 }
 $('createRoom').addEventListener('click',()=>runOnline('create'));
 $('joinRoom').addEventListener('click',()=>runOnline('join'));
@@ -509,6 +529,27 @@ if(incomingRoom){
  if(/^[0-9]{6}$/.test(incomingRoom)){$('joinCode').value=incomingRoom;onlineMessage(`招待コード ${incomingRoom} を読み込みました。名前を入力し「オンラインルームに参加」を押してください。`)}
  else onlineMessage('招待コードの形式が正しくありません。');
 }
+
+let mascotRequest=0;
+async function updateTakenMascots(){
+ const serial=++mascotRequest;
+ const code=$('joinCode').value.trim();
+ const select=$('playerMascot');
+ const options=[...select.options].slice(1);
+ for(const option of options)option.disabled=false;
+ if(!/^[0-9]{6}$/.test(code))return;
+ try{
+  const client=await onlineClient();
+  await ensureAnonymousSession(client);
+  const {data,error}=await client.functions.invoke('shiritori-join-room',{body:{room_code:code,action:'taken-mascots'}});
+  if(serial!==mascotRequest||error||!Array.isArray(data?.mascots))return;
+  for(const option of options)option.disabled=data.mascots.includes(option.value);
+  if(select.selectedOptions[0]?.disabled)select.value='';
+ }catch{}
+}
+$('joinCode').addEventListener('input',()=>void updateTakenMascots());
+$('playerMascot').addEventListener('focus',()=>{if(document.body.dataset.page==='join'&&!currentRoomId)void updateTakenMascots();});
+if(incomingRoom&&new URLSearchParams(location.search).get('watch')!=='1')void updateTakenMascots();
 
 // Restore only a room previously created/joined by the same signed-in user.
 // No API calls create or join a room during page loading.

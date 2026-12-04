@@ -310,3 +310,10 @@ body[data-page="join"] #joinRoom {
   border-color: #1769b1;
   color: #fff;
 }
+
+#playerNames { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+#playerNames > label:first-child { flex: 0 1 min(100%, 290px); }
+#playerNames > label[hidden] { display: none; }
+#playerNames input[type="text"] { width: 100%; }
+#playerMascot { min-width: 120px; }
+.match-mascot { width: clamp(48px, 9vw, 90px); height: auto; vertical-align: middle; margin-inline-end: 8px; }
