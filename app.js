@@ -21,7 +21,6 @@ function updateNameFields(){
  mascotLabel.textContent='キャラ';
  const select=document.createElement('select');
  select.id='playerMascot';
- select.add(new Option('キャラを選択',''));
  for(const [value,name] of Object.entries(MASCOTS))select.add(new Option(name,value));
  if(new URLSearchParams(location.search).get('watch')==='1')mascotLabel.hidden=true;
  mascotLabel.append(select);holder.append(mascotLabel);
@@ -535,16 +534,19 @@ async function updateTakenMascots(){
  const serial=++mascotRequest;
  const code=$('joinCode').value.trim();
  const select=$('playerMascot');
- const options=[...select.options].slice(1);
- for(const option of options)option.disabled=false;
- if(!/^[0-9]{6}$/.test(code))return;
+ const renderOptions=(taken=[])=>{
+  const previous=select.value;
+  const available=Object.entries(MASCOTS).filter(([value])=>!taken.includes(value));
+  select.replaceChildren(...available.map(([value,name])=>new Option(name,value)));
+  if(available.some(([value])=>value===previous))select.value=previous;
+ };
+ if(!/^[0-9]{6}$/.test(code)){renderOptions();return;}
  try{
   const client=await onlineClient();
   await ensureAnonymousSession(client);
   const {data,error}=await client.functions.invoke('shiritori-join-room',{body:{room_code:code,action:'taken-mascots'}});
   if(serial!==mascotRequest||error||!Array.isArray(data?.mascots))return;
-  for(const option of options)option.disabled=data.mascots.includes(option.value);
-  if(select.selectedOptions[0]?.disabled)select.value='';
+  renderOptions(data.mascots);
  }catch{}
 }
 $('joinCode').addEventListener('input',()=>void updateTakenMascots());
