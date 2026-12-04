@@ -318,7 +318,6 @@ body[data-page="join"] #joinRoom {
 #playerMascot { min-width: 120px; }
 .match-mascot { width: clamp(48px, 9vw, 90px); height: auto; vertical-align: middle; margin-inline-end: 8px; }
 
-body[data-page="home"]:not(.in-game) { background: #e5faff; }
 body[data-page="home"]:not(.in-game) .title-screen {
   aspect-ratio: 1374 / 765;
   width: min(100%, calc((100svh - 32px) * 1374 / 765));
