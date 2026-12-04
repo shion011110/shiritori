@@ -6,7 +6,7 @@ from import_jmdict import rows, kana, quote, clean_headword
 
 
 class ImportTests(unittest.TestCase):
-    def test_strict_global_reading_exclusion(self):
+    def test_common_noun_readings_survive_other_parts_of_speech(self):
         xml = """<JMdict>
         <entry><k_ele><keb>林檎</keb></k_ele><r_ele><reb>リンゴ</reb></r_ele>
         <sense><pos>noun (common) (futsuumeishi)</pos></sense></entry>
@@ -24,13 +24,17 @@ class ImportTests(unittest.TestCase):
         <sense><pos>noun (common) (futsuumeishi)</pos></sense></entry>
         <entry><k_ele><keb>東京</keb></k_ele><r_ele><reb>とうきょう</reb></r_ele>
         <sense><pos>proper noun</pos></sense></entry>
+        <entry><k_ele><keb>変態</keb></k_ele><r_ele><reb>へんたい</reb></r_ele>
+        <sense><pos>noun (common) (futsuumeishi)</pos><pos>verb</pos></sense></entry>
+        <entry><k_ele><keb>編隊</keb></k_ele><r_ele><reb>へんたい</reb></r_ele>
+        <sense><pos>noun (common) (futsuumeishi)</pos></sense></entry>
         </JMdict>"""
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.gz"
             with gzip.open(path, "wt", encoding="utf-8") as f:
                 f.write(xml)
             result = set(rows(path))
-        self.assertEqual(result, {("りんご", "林檎"), ("おなじ", "同じ")})
+        self.assertEqual(result, {("りんご", "林檎"), ("おなじ", "同じ"), ("ねる", "ネル"), ("すき", "好き"), ("へんたい", "変態"), ("へんたい", "編隊")})
 
     def test_reading_restriction(self):
         xml = """<JMdict>

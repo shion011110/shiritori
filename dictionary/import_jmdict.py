@@ -1,8 +1,5 @@
-"""Strict JMdict importer for the Shiritori game.
+"""Import JMdict headwords with at least one common-noun sense.
 
-A reading is excluded globally if JMdict assigns that reading to ANY
-non-common-noun sense (verbs, adjectives, adverbs, proper nouns, etc.).
-This intentionally prefers false negatives over allowing non-noun readings.
 Data: JMdict / EDRDG, CC BY-SA 4.0.
 https://www.edrdg.org/edrdg/licence.html
 """
@@ -25,12 +22,6 @@ def kana(value):
 
 def quote(value):
     return "'" + value.replace("'", "''") + "'"
-
-
-def reading_key(value):
-    # JMdict may use a dot to mark an okurigana boundary; it is not
-    # a phonetic distinction for the game, so compare the plain kana.
-    return re.sub(r'[.・･]', '', kana(value))
 
 
 def clean_headword(value):
@@ -65,41 +56,20 @@ def sense_pos(senses):
     return result
 
 
-def applicable_readings(sense, readings):
-    restricted = [x.text for x in sense.findall('stagr') if x.text]
-    for reading in readings:
-        original = reading.findtext('reb', '')
-        if not original:
-            continue
-        if restricted and original not in restricted:
-            continue
-        yield original
-
-
 def rows(path):
-    # Pass 1: ban a reading globally if it has any non-common-noun usage.
-    banned = set()
-    for entry in entries(path):
-        readings = entry.findall('r_ele')
-        senses = entry.findall('sense')
-        for sense, pos in zip(senses, sense_pos(senses)):
-            if not pos or any(tag != COMMON_NOUN for tag in pos):
-                banned.update(reading_key(value) for value in applicable_readings(sense, readings))
-
-    # Pass 2: retain only common-noun readings not banned anywhere.
     seen = set()
     for entry in entries(path):
         readings = entry.findall('r_ele')
         heads = [x.text for x in entry.findall('k_ele/keb') if x.text]
         senses = entry.findall('sense')
         for sense, pos in zip(senses, sense_pos(senses)):
-            if pos != [COMMON_NOUN]:
+            if COMMON_NOUN not in pos:
                 continue
             restricted_heads = [x.text for x in sense.findall('stagk') if x.text]
             for reading in readings:
                 original = reading.findtext('reb', '')
                 normalized = kana(original)
-                if not KANA_RE.fullmatch(normalized) or reading_key(original) in banned:
+                if not KANA_RE.fullmatch(normalized):
                     continue
                 if not clean_headword(original):
                     continue
