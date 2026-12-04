@@ -148,7 +148,19 @@ function showMatch(room){
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ '+(room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number)+'：'+room.display_name;
  const note=document.createElement('p');note.textContent='対戦開始！';
  const list=document.createElement('ul');list.className='match-players';
- for(const p of latestParticipants){const li=document.createElement('li');li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='eliminated'?'（敗退）':p.participant_status==='disconnected'?'（切断中）':'');if(Object.hasOwn(MASCOTS,p.mascot))li.prepend(matchPortrait(p));list.append(li)}
+ for(const p of latestParticipants){
+  const li=document.createElement('li');
+  li.style.cssText='min-width:0;overflow-wrap:anywhere;';
+  li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='disconnected'?'（切断中）':'');
+  if(p.participant_status==='eliminated'){
+   const status=document.createElement('span');
+   status.style.display='block';
+   status.textContent='（敗退）';
+   li.append(status);
+  }
+  if(Object.hasOwn(MASCOTS,p.mascot))li.prepend(matchPortrait(p));
+  list.append(li);
+ }
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
