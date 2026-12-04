@@ -263,6 +263,7 @@ function storeRoom(userId,room,role){
 function clearRoomDisplay(){
  clearParticipants();currentRoomCode='';$('inviteUrl').value='';
  $('copyInvite').disabled=true;
+ $('copyInviteCode').disabled=true;
 }
 function renderMyRooms(rooms){
  const holder=$('myRoomsList');holder.replaceChildren();
@@ -448,6 +449,7 @@ function showRoom(code){
  const url=new URL(window.location.href);url.searchParams.set('page','join');url.searchParams.delete('watch');url.searchParams.set('room',code);
  $('inviteUrl').value=url.toString();
  $('copyInvite').disabled=false;
+ $('copyInviteCode').disabled=false;
  $('joinCode').value=code;
 }
 async function runOnline(action){
@@ -499,6 +501,7 @@ async function copyRoomText(value){
  catch{onlineMessage('コピーできませんでした。文字列を選択して手動でコピーしてください。');$('inviteUrl').focus();$('inviteUrl').select()}
 }
 
+$('copyInviteCode').addEventListener('click',()=>{if(currentRoomCode)copyRoomText(String(currentRoomCode))});
 $('copyInvite').addEventListener('click',()=>{if(currentRoomCode)copyRoomText($('inviteUrl').value)});
 if(new URLSearchParams(location.search).get('watch')==='1'){$('joinRoom').hidden=true;watchButton.textContent='観戦ルームに参加';$('pageTitle').textContent='ルームを観戦する';}
 const incomingRoom=new URLSearchParams(window.location.search).get('room');

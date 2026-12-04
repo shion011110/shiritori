@@ -296,3 +296,17 @@ body[data-page="create"] #myRoomsPanel{display:none!important}
 .restore-room-dialog > button + button:not([hidden]) {
   margin-top: 8px;
 }
+
+.invite-copy-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+body[data-page="join"] #joinRoom {
+  background: linear-gradient(#43b8ef, #0874c8);
+  border-color: #1769b1;
+  color: #fff;
+}
