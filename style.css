@@ -314,6 +314,6 @@ body[data-page="join"] #joinRoom {
 #playerNames { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 #playerNames > label:first-child { flex: 0 1 min(100%, 290px); }
 #playerNames > label[hidden] { display: none; }
-#playerNames input[type="text"] { width: 100%; }
+#playerNames > label > input[type="text"] { width: 100%; }
 #playerMascot { min-width: 120px; }
 .match-mascot { width: clamp(48px, 9vw, 90px); height: auto; vertical-align: middle; margin-inline-end: 8px; }
