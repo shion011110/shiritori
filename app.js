@@ -101,7 +101,7 @@ function buildMatchBoard(length, bombPositions=[],letters='',revealed=[],wordEnd
 }
 let matchPanel=null;
 const matchPortraits=new Map();
-function matchPortrait(participant){
+function matchPortrait(participant,active){
  const key=participant.participant_id;
  let portrait=matchPortraits.get(key);
  if(!portrait){
@@ -110,11 +110,19 @@ function matchPortrait(participant){
   portrait={frame,source:''};
   matchPortraits.set(key,portrait);
  }
- const source='mascots/'+participant.mascot+'.webp';
+ const animate=active&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const source='mascots/'+participant.mascot+(animate?'.gif':'.webp');
  if(portrait.source!==source){
   portrait.source=source;
   const image=new Image();
   image.alt=MASCOTS[participant.mascot];
+  if(animate&&!portrait.frame.firstChild){
+   const fallback=new Image();
+   fallback.alt=image.alt;
+   fallback.style.cssText='display:block;width:100%;height:100%;object-fit:contain;';
+   fallback.src='mascots/'+participant.mascot+'.webp';
+   fallback.decode().then(()=>{if(portrait.source===source&&!portrait.frame.firstChild)portrait.frame.append(fallback);}).catch(()=>{});
+  }
   image.style.cssText='display:block;width:100%;height:100%;object-fit:contain;';
   image.src=source;
   image.decode().then(()=>{
@@ -158,7 +166,7 @@ function showMatch(room){
    status.textContent='（敗退）';
    li.append(status);
   }
-  if(Object.hasOwn(MASCOTS,p.mascot))li.prepend(matchPortrait(p));
+  if(Object.hasOwn(MASCOTS,p.mascot))li.prepend(matchPortrait(p,room.room_status==='playing'&&!room.paused_at&&p.participant_status==='active'&&Number(p.player_number)===Number(room.current_player_number)));
   list.append(li);
  }
  const length=Number(room.goal_length);
