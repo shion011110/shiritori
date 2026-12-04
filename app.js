@@ -140,7 +140,8 @@ setInterval(renderClock,250);
 let wordDraft='',wordDraftKey='',submitBusy=false,wordMessage='';
 function showMatch(room){
  if(!['playing','finished'].includes(room?.room_status)||!['active','eliminated'].includes(room.participant_status)||!['player','spectator'].includes(room.participant_role))return;
- if(!matchPanel){
+ const enteringMatch=!matchPanel;
+ if(enteringMatch){
   matchPanel=document.createElement('section');matchPanel.className='panel match-panel';
   matchPanel.setAttribute('aria-label','対戦画面');
   document.getElementById('app').append(matchPanel);
@@ -248,6 +249,7 @@ function showMatch(room){
  });
  entry.append(label,input,feedback,confirm,message);const canEnter=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active';
  matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,...(room.room_status==='playing'?[]:[list]),settings,turnStatus,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);renderClock();
+ if(enteringMatch&&room.room_status==='playing')window.scrollTo({top:0,behavior:'instant'});
 }
 function hideMatch(){
  matchPortraits.clear();
