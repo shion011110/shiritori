@@ -5,6 +5,7 @@ const NAME_STORAGE_KEY='shiritori-last-player-name';
 function savedName(){try{return localStorage.getItem(NAME_STORAGE_KEY)||''}catch{return ''}}
 function saveName(name){try{localStorage.setItem(NAME_STORAGE_KEY,name)}catch{}}
 function validName(name){return [...name].length>=1&&[...name].length<=12&&/^[ぁ-ゖァ-ヺA-Za-z0-9]+$/u.test(name)}
+let mascotFlashTimer;
 const MASCOTS={cat:'ネコ',dog:'イヌ',rabbit:'ウサギ'};
 function updateNameFields(){
  const holder=$('playerNames');
@@ -26,7 +27,9 @@ function updateNameFields(){
  const mascotStatus=document.createElement('small');
  mascotStatus.id='mascotChangeStatus';
  mascotStatus.setAttribute('role','status');
- mascotStatus.style.cssText='color:#176044;font-weight:600;';
+ mascotStatus.style.cssText='color:#176044;font-weight:600;position:absolute;top:100%;left:0;width:min(230px,100%);';
+ mascotLabel.style.position='relative';
+ if(document.body.dataset.page==='join'||new URLSearchParams(location.search).get('page')==='join')holder.style.paddingBottom='3rem';
  mascotStatus.hidden=true;
  select.addEventListener('change',()=>{mascotStatus.textContent='';mascotStatus.hidden=true;});
  mascotLabel.append(select,mascotStatus);holder.append(mascotLabel);
@@ -293,7 +296,7 @@ function renderMyRooms(rooms){
  }
  for(const room of rooms){
   if(!/^[0-9]{6}$/.test(room.room_code)||typeof room.participant_id!=='string')continue;
-  const item=document.createElement('div');item.className='saved-room-item';
+  const item=document.createElement('div');item.className='saved-room-item';item.dataset.roomCode=room.room_code;
   const info=document.createElement('span');
   const status=room.room_status==='finished'?'終了':room.room_status==='playing'?'対戦中':'待機中';
   info.textContent=`ルーム ${room.room_code}｜${room.display_name}｜${room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number}｜${status}`;
@@ -478,6 +481,7 @@ async function runOnline(action){
  onlineMessage('認証・通信中です…');
  try{
   const client=await onlineClient();await ensureAnonymousSession(client);
+  if(action==='join'&&await showJoinedRoom(client,$('joinCode').value.trim()))return;
   const name=$('playerNames').querySelector('input')?.value.trim()||'';
   if(!validName(name))throw new Error((action==='watch'?'観戦者':action==='create'?'プレイヤー1':'参加者')+'の名前を1〜12文字のひらがな・カタカナ・英数字で入力してください。');
   let functionName,body;
@@ -496,7 +500,11 @@ async function runOnline(action){
    body.mascot=mascot;
   }
   const {data,error}=await client.functions.invoke(functionName,{body});
-  if(error)throw new Error(await functionError(error));
+  if(error){
+   const message=await functionError(error);
+   if(action==='join'&&message.includes('すでに')&&await showJoinedRoom(client,body.room_code))return;
+   throw new Error(message);
+  }
   const result=action==='create'?data?.room:data?.participant;
   if(!data?.success||!result||!/^[0-9]{6}$/.test(result.room_code))throw new Error('サーバーから正しいルーム情報が返りませんでした。');
   const {data:{user}}=await client.auth.getUser();
@@ -515,7 +523,7 @@ async function runOnline(action){
   renderMyRooms(membership.data.rooms);
   onlineMessage(action==='create'?`ルーム ${result.room_code} を作成しました。あなたはプレイヤー1です。招待URLを共有できます。`:`ルーム ${result.room_code} に${action==='watch'?'観戦者として':'プレイヤー'+result.player_number+'として'}参加しました。`);
  }catch(e){onlineMessage('エラー: '+(e instanceof Error?e.message:String(e)))}
- finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false;watchButton.disabled=false;if(action==='join'&&!currentRoomId)void updateTakenMascots();}
+ finally{onlineBusy=false;$('createRoom').disabled=false;$('joinRoom').disabled=false;watchButton.disabled=false;if(action==='join'&&!currentRoomId&&!$('playerMascot').disabled)void updateTakenMascots();}
 }
 $('createRoom').addEventListener('click',()=>runOnline('create'));
 $('joinRoom').addEventListener('click',()=>runOnline('join'));
@@ -535,12 +543,36 @@ if(incomingRoom){
  else onlineMessage('招待コードの形式が正しくありません。');
 }
 
+async function showJoinedRoom(client,code,serial){
+ if(!/^[0-9]{6}$/.test(code))return false;
+ const {data,error}=await client.functions.invoke('shiritori-get-my-rooms',{body:{}});
+ if(error||!Array.isArray(data?.rooms)||$('joinCode').value.trim()!==code||(serial!==undefined&&serial!==mascotRequest))return false;
+ const room=data.rooms.find(item=>item.room_code===code);
+ if(!room)return false;
+ const select=$('playerMascot');
+ const status=$('mascotChangeStatus');
+ status.textContent='';status.hidden=true;
+ select.style.backgroundColor='';
+ if(Object.hasOwn(MASCOTS,room.mascot))select.replaceChildren(new Option(MASCOTS[room.mascot],room.mascot));
+ select.disabled=true;
+ renderMyRooms(data.rooms);
+ const row=$('myRoomsList').querySelector('[data-room-code="'+code+'"]');
+ if(row){
+  row.style.cssText='outline:2px solid #2c83cb;background:#e7f3ff;scroll-margin-block:20px;';
+  const button=row.querySelector('button');
+  button.style.cssText='background:#176ebb;color:#fff;border-color:#176ebb;';
+  row.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
+ }
+ onlineMessage('既に参加中のルームです。');
+ return true;
+}
 let mascotRequest=0;
 async function updateTakenMascots(){
  const serial=++mascotRequest;
  const code=$('joinCode').value.trim();
  const select=$('playerMascot');
  const status=$('mascotChangeStatus');
+ select.disabled=false;
  const renderOptions=(taken=[])=>{
   const previous=select.value;
   const available=Object.entries(MASCOTS).filter(([value])=>!taken.includes(value));
@@ -549,12 +581,16 @@ async function updateTakenMascots(){
   if(taken.includes(previous)&&select.value){
    status.textContent=MASCOTS[previous]+'は使用中のため、'+MASCOTS[select.value]+'に変更しました。';
    status.hidden=false;
+   clearTimeout(mascotFlashTimer);
+   select.style.backgroundColor='#dcf5df';
+   mascotFlashTimer=setTimeout(()=>{select.style.backgroundColor='';},3000);
   }
  };
  if(!/^[0-9]{6}$/.test(code)){status.textContent='';status.hidden=true;renderOptions();return;}
  try{
   const client=await onlineClient();
   await ensureAnonymousSession(client);
+  if(await showJoinedRoom(client,code,serial)||serial!==mascotRequest)return;
   const {data,error}=await client.functions.invoke('shiritori-join-room',{body:{room_code:code,action:'taken-mascots'}});
   if(serial!==mascotRequest||error||!Array.isArray(data?.mascots))return;
   renderOptions(data.mascots);
