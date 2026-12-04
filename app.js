@@ -62,7 +62,7 @@ startButton.addEventListener('click',async()=>{
  }catch(e){if(currentRoomId===roomId)onlineMessage('開始エラー: '+(e instanceof Error?e.message:String(e)))}
  finally{startBusy=false;updateStartButton()}
 });
-function buildMatchBoard(length, bombPositions=[],letters='',revealed=[]){
+function buildMatchBoard(length, bombPositions=[],letters='',revealed=[],wordEnds=[]){
  const board=document.createElement('div');
  board.className='board';
  board.setAttribute('aria-label','S字型盤面');
@@ -72,7 +72,7 @@ function buildMatchBoard(length, bombPositions=[],letters='',revealed=[]){
    const n=row*9+(row%2===0?col+1:9-col);
    const cell=document.createElement('div');
    cell.className='cell'+(n===length?' goal':'');
-   cell.style.cssText='position:relative;aspect-ratio:1;min-width:0;background:'+(n===length?'#ffdf75':'#fff')+';border:2px solid '+(n===length?'#d99b24':'#9ec8e8')+';border-radius:8px;color:#70451d;display:flex;align-items:center;justify-content:center;';
+   cell.style.cssText='position:relative;aspect-ratio:1;min-width:0;background:'+(wordEnds.includes(n)&&letters[n-1]?'#dff3d9':n===length?'#ffdf75':'#fff')+';border:2px solid '+(n===length?'#d99b24':'#9ec8e8')+';border-radius:8px;color:#70451d;display:flex;align-items:center;justify-content:center;';
    cell.setAttribute('aria-label',n===length?'ゴール '+n+'マス目':n+'マス目');
    const number=document.createElement('span');number.textContent=String(n);number.style.cssText='position:absolute;top:2px;left:4px;font-size:clamp(8px,1.4vw,12px);';
    cell.append(number);
@@ -171,7 +171,7 @@ function showMatch(room){
  finally{submitBusy=false;message.textContent=wordMessage;await refreshParticipants();if(selectedRoom?.room_id===room.room_id)showMatch(selectedRoom);}
  });
  entry.append(label,input,feedback,confirm,message);const canEnter=room.participant_role==='player'&&room.room_status==='playing'&&room.participant_status==='active';
- matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[]));if(canEnter)matchPanel.append(entry);renderClock();
+ matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,list,settings,turn,clock,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);renderClock();
 }
 function hideMatch(){
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
