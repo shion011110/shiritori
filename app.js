@@ -110,7 +110,7 @@ function matchPortrait(participant,active){
   portrait={frame,source:''};
   matchPortraits.set(key,portrait);
  }
- const animate=active&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const animate=active;
  const source='mascots/'+participant.mascot+(animate?'.gif':'.webp');
  if(portrait.source!==source){
   portrait.source=source;
@@ -124,12 +124,13 @@ function matchPortrait(participant,active){
    fallback.decode().then(()=>{if(portrait.source===source&&!portrait.frame.firstChild)portrait.frame.append(fallback);}).catch(()=>{});
   }
   image.style.cssText='display:block;width:100%;height:100%;object-fit:contain;';
-  image.src=source;
-  image.decode().then(()=>{
+  image.addEventListener('load',()=>{
    if(portrait.source===source)portrait.frame.replaceChildren(image);
-  }).catch(()=>{
+  },{once:true});
+  image.addEventListener('error',()=>{
    if(portrait.source===source)portrait.source='';
-  });
+  },{once:true});
+  image.src=source;
  }
  return portrait.frame;
 }
