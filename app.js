@@ -23,7 +23,13 @@ function updateNameFields(){
  select.id='playerMascot';
  for(const [value,name] of Object.entries(MASCOTS))select.add(new Option(name,value));
  if(new URLSearchParams(location.search).get('watch')==='1')mascotLabel.hidden=true;
- mascotLabel.append(select);holder.append(mascotLabel);
+ const mascotStatus=document.createElement('small');
+ mascotStatus.id='mascotChangeStatus';
+ mascotStatus.setAttribute('role','status');
+ mascotStatus.style.cssText='color:#176044;font-weight:600;';
+ mascotStatus.hidden=true;
+ select.addEventListener('change',()=>{mascotStatus.textContent='';mascotStatus.hidden=true;});
+ mascotLabel.append(select,mascotStatus);holder.append(mascotLabel);
 }
 updateNameFields();
 // Online room management only. Local gameplay removed.
@@ -534,13 +540,18 @@ async function updateTakenMascots(){
  const serial=++mascotRequest;
  const code=$('joinCode').value.trim();
  const select=$('playerMascot');
+ const status=$('mascotChangeStatus');
  const renderOptions=(taken=[])=>{
   const previous=select.value;
   const available=Object.entries(MASCOTS).filter(([value])=>!taken.includes(value));
   select.replaceChildren(...available.map(([value,name])=>new Option(name,value)));
   if(available.some(([value])=>value===previous))select.value=previous;
+  if(taken.includes(previous)&&select.value){
+   status.textContent=MASCOTS[previous]+'は使用中のため、'+MASCOTS[select.value]+'に変更しました。';
+   status.hidden=false;
+  }
  };
- if(!/^[0-9]{6}$/.test(code)){renderOptions();return;}
+ if(!/^[0-9]{6}$/.test(code)){status.textContent='';status.hidden=true;renderOptions();return;}
  try{
   const client=await onlineClient();
   await ensureAnonymousSession(client);
