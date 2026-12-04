@@ -100,6 +100,31 @@ function buildMatchBoard(length, bombPositions=[],letters='',revealed=[],wordEnd
  return board;
 }
 let matchPanel=null;
+const matchPortraits=new Map();
+function matchPortrait(participant){
+ const key=participant.participant_id;
+ let portrait=matchPortraits.get(key);
+ if(!portrait){
+  const frame=document.createElement('span');
+  frame.style.cssText='display:inline-grid;place-items:center;width:clamp(48px,9vw,90px);aspect-ratio:1;vertical-align:middle;margin-inline-end:8px;';
+  portrait={frame,source:''};
+  matchPortraits.set(key,portrait);
+ }
+ const source='mascots/'+participant.mascot+'.webp';
+ if(portrait.source!==source){
+  portrait.source=source;
+  const image=new Image();
+  image.alt=MASCOTS[participant.mascot];
+  image.style.cssText='display:block;width:100%;height:100%;object-fit:contain;';
+  image.src=source;
+  image.decode().then(()=>{
+   if(portrait.source===source)portrait.frame.replaceChildren(image);
+  }).catch(()=>{
+   if(portrait.source===source)portrait.source='';
+  });
+ }
+ return portrait.frame;
+}
 let clockSnapshot=null;
 function renderClock(){const el=matchPanel?.querySelector('[data-match-clock]');if(!el||!clockSnapshot)return;const {room,received}=clockSnapshot;if(room.room_status==='finished'){el.textContent='対戦終了';return;}if(!room.turn_started_at||!room.server_now){el.textContent='時間情報を取得中';return;}const end=room.paused_at?Date.parse(room.paused_at):Date.parse(room.server_now)+performance.now()-received;const elapsed=Math.max(0,(end-Date.parse(room.turn_started_at))/1000);const main=Number(room.remaining_main_seconds??0);const remaining=Math.max(0,Math.ceil(Math.min(Number(room.turn_limit_seconds),main+Number(room.byoyomi_seconds))-elapsed));el.textContent=(room.paused_at?'接続待ち・時計停止 ｜ ':'')+'残り '+remaining+'秒 ｜ 持ち時間 '+Math.max(0,Math.ceil(main-elapsed))+'秒'+(elapsed>=main?' ｜ 秒読み':'');}
 setInterval(renderClock,250);
@@ -123,13 +148,7 @@ function showMatch(room){
  const info=document.createElement('p');info.textContent='ルーム '+room.room_code+' ｜ '+(room.participant_role==='spectator'?'観戦者':'プレイヤー'+room.player_number)+'：'+room.display_name;
  const note=document.createElement('p');note.textContent='対戦開始！';
  const list=document.createElement('ul');list.className='match-players';
- for(const p of latestParticipants){const li=document.createElement('li');li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='eliminated'?'（敗退）':p.participant_status==='disconnected'?'（切断中）':'');if(Object.hasOwn(MASCOTS,p.mascot)){
-  const image=document.createElement('img');
-  image.className='match-mascot';
-  image.src='mascots/'+p.mascot+'.webp';
-  image.alt=MASCOTS[p.mascot];
-  li.prepend(image);
- }list.append(li)}
+ for(const p of latestParticipants){const li=document.createElement('li');li.textContent=(p.player_number==null?'観戦者':'プレイヤー'+p.player_number)+'：'+p.display_name+(p.participant_status==='eliminated'?'（敗退）':p.participant_status==='disconnected'?'（切断中）':'');if(Object.hasOwn(MASCOTS,p.mascot))li.prepend(matchPortrait(p));list.append(li)}
  const length=Number(room.goal_length);
  const hasLength=Number.isInteger(length)&&length>=18&&length<=90&&length%9===0;
  const boardLength=hasLength?length:18;
@@ -209,6 +228,7 @@ function showMatch(room){
  matchPanel.append(back);if(ownsRoom(room))matchPanel.append(roomDeleteButton(room));matchPanel.append(heading,info,list,settings,turnStatus,kana,note,buildMatchBoard(boardLength,room.bomb_visibility==='visible'&&Array.isArray(room.bomb_positions)?room.bomb_positions:[],room.board_letters||'',Array.isArray(room.revealed_bombs)?room.revealed_bombs:[],Array.isArray(room.word_end_positions)?room.word_end_positions:[]));if(canEnter)matchPanel.append(entry);renderClock();
 }
 function hideMatch(){
+ matchPortraits.clear();
  if(matchPanel){document.body.classList.remove('in-game');matchPanel.remove();matchPanel=null;$('setup').style.removeProperty('display');document.querySelector('.title-screen').style.removeProperty('display')}
 }
 let participantRequestBusy=false;
