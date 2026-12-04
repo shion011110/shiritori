@@ -317,3 +317,33 @@ body[data-page="join"] #joinRoom {
 #playerNames > label > input[type="text"] { width: 100%; }
 #playerMascot { min-width: 120px; }
 .match-mascot { width: clamp(48px, 9vw, 90px); height: auto; vertical-align: middle; margin-inline-end: 8px; }
+
+body[data-page="home"]:not(.in-game) { background: #e5faff; }
+body[data-page="home"]:not(.in-game) .title-screen {
+  aspect-ratio: 1374 / 765;
+  width: min(100%, calc((100svh - 32px) * 1374 / 765));
+  background-size: 131.3% 114%;
+  background-position: 47% 44%;
+  border-radius: 18px;
+}
+
+@media (max-width: 700px) {
+  body[data-page="home"]:not(.in-game) .title-screen {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    background: url('top-visual-mobile.webp') center / cover no-repeat;
+    border-radius: 12px;
+  }
+  body[data-page="home"]:not(.in-game) .title-menu {
+    left: 26%;
+    top: 27%;
+    width: 62%;
+    height: 33%;
+    min-height: 132px;
+    padding: 7px 6px 26px;
+    gap: 4px;
+  }
+  .title-menu .title-action { flex: 1 1 0; min-height: 0; width: 88%; }
+  .title-menu .playing-rooms-link { bottom: 5px; font-size: clamp(10px, 3vw, 15px); }
+}
